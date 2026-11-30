@@ -141,6 +141,7 @@ class VentaRepository:
         base_query = """
             SELECT 
                 p.id_producto,
+                p.sku,
                 p.nombre_producto,
                 p.precio_lista,
                 cat.nombre_categoria,
@@ -161,9 +162,9 @@ class VentaRepository:
         params = []
 
         if query:
-            base_query += " AND (p.nombre_producto ILIKE %s OR col.nombre_color ILIKE %s OR tam.nombre_tamano ILIKE %s)"
+            base_query += " AND (COALESCE(p.sku, '') ILIKE %s OR p.nombre_producto ILIKE %s OR col.nombre_color ILIKE %s OR tam.nombre_tamano ILIKE %s)"
             term = f"%{query.strip()}%"
-            params.extend([term, term, term])
+            params.extend([term, term, term, term])
 
         if id_categoria:
             base_query += " AND p.id_categoria = %s"
@@ -182,6 +183,7 @@ class VentaRepository:
             if pid not in productos_map:
                 productos_map[pid] = {
                     "id_producto": pid,
+                    "sku": r.get("sku") or "",
                     "nombre_producto": r["nombre_producto"],
                     "precio_lista": float(r["precio_lista"]),
                     "nombre_categoria": r["nombre_categoria"],

@@ -13,6 +13,11 @@
             <span class="text-secondary small">Registro de ventas en mostrador con descuento de stock en tiempo real</span>
         </div>
         <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-warning fw-bold text-dark d-flex align-items-center gap-1 shadow-sm" onclick="openBarcodeScannerModal()">
+                <i class="bi bi-camera-fill"></i>
+                <i class="bi bi-upc-scan"></i>
+                <span>Escanear con Cámara</span>
+            </button>
             <a href="/ventas/historial" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-clock-history me-1"></i> Historial de Ventas
             </a>
@@ -31,7 +36,10 @@
                     <h6 class="fw-bold mb-2">Buscador de Artículos</h6>
                     <div class="input-group input-group-sm mb-2">
                         <span class="input-group-text bg-transparent"><i class="bi bi-search"></i></span>
-                        <input type="text" id="pos-search-input" class="form-control" placeholder="Nombre, color o talle... (Enter agrega)" autofocus>
+                        <input type="text" id="pos-search-input" class="form-control" placeholder="SKU, código de barra o nombre... (Enter agrega)" autofocus>
+                        <button class="btn btn-warning" type="button" onclick="openBarcodeScannerModal()" title="Escanear con la cámara">
+                            <i class="bi bi-camera-fill"></i>
+                        </button>
                     </div>
                     <select id="pos-categoria-select" class="form-select form-select-sm">
                         <option value="">Todas las categorías</option>
@@ -219,8 +227,62 @@
         </div>
     </div>
 </div>
+<!-- Modal de Escáner de Código de Barras con Cámara -->
+<div class="modal fade" id="modalScannerCamara" tabindex="-1" aria-labelledby="modalScannerCamaraLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white py-2.5">
+                <h6 class="modal-title fw-bold d-flex align-items-center gap-2" id="modalScannerCamaraLabel">
+                    <i class="bi bi-camera-fill text-warning"></i>
+                    <span>Escáner de Código de Barras</span>
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar" onclick="stopBarcodeScanner()"></button>
+            </div>
+            <div class="modal-body p-3 text-center">
+                <!-- Selector de Cámara (si hay más de una) -->
+                <div class="d-flex justify-content-between align-items-center mb-2 small">
+                    <span class="text-muted"><i class="bi bi-camera me-1"></i> Cámara:</span>
+                    <select id="scanner-camera-select" class="form-select form-select-sm w-auto" onchange="cambiarCamaraScanner(this.value)">
+                        <option value="">Cargando cámaras...</option>
+                    </select>
+                </div>
+
+                <!-- Visor de la Cámara -->
+                <div class="position-relative mx-auto rounded-3 overflow-hidden border bg-black shadow-inner" style="min-height: 260px; max-height: 320px;">
+                    <div id="barcode-interactive" style="width: 100%;"></div>
+                    <div id="scanner-loading" class="position-absolute top-50 start-50 translate-middle text-white small">
+                        <div class="spinner-border spinner-border-sm text-warning mb-2" role="status"></div>
+                        <div>Iniciando cámara...</div>
+                    </div>
+                </div>
+
+                <!-- Notificación / Feedback del Escaneo -->
+                <div id="scanner-feedback" class="mt-2 p-2 rounded-2 small text-start d-none">
+                    <!-- Mensaje inyectado por JS -->
+                </div>
+
+                <!-- Contenedor dinámico de variantes encontradas (cuando un producto tiene varios colores/talles) -->
+                <div id="scanner-variants-container" class="mt-2 text-start d-none">
+                    <span class="small fw-bold text-muted d-block mb-1">Seleccionar variante para agregar:</span>
+                    <div id="scanner-variants-buttons" class="d-flex flex-wrap gap-1"></div>
+                </div>
+            </div>
+            <div class="modal-footer py-2 d-flex justify-content-between align-items-center bg-body-tertiary">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="scanner-continuous-mode" checked>
+                    <label class="form-check-label small" for="scanner-continuous-mode">Modo Continuo (no cerrar)</label>
+                </div>
+                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal" onclick="stopBarcodeScanner()">
+                    <i class="bi bi-x-circle me-1"></i> Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts_extra %}
+<!-- Librería html5-qrcode para lectura de códigos 1D (EAN, UPC, Code 128) y 2D (QR) vía cámara -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="/static/js/pos.js"></script>
 {% endblock %}

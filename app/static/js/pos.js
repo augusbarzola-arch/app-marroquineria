@@ -95,6 +95,7 @@ async function loadCatalog(query = '', idCategoria = '') {
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
                                 <span class="badge bg-secondary-subtle text-secondary-emphasis border me-1">${p.nombre_categoria}</span>
+                                ${p.sku ? `<span class="badge bg-dark-subtle text-dark border me-1"><i class="bi bi-upc me-1"></i>${p.sku}</span>` : ''}
                                 <strong class="d-block mt-1">${p.nombre_producto}</strong>
                                 <small class="text-muted">${p.nombre_material}</small>
                             </div>
@@ -415,4 +416,234 @@ async function submitFinalSale() {
         btnModal.disabled = false;
         btnModal.innerHTML = originalText;
     }
+}
+
+
+// ============================================================================
+// ESCÁNER DE CÓDIGO DE BARRAS CON CÁMARA (html5-qrcode)
+// ============================================================================
+
+let html5QrCode = null;
+let lastScannedCode = null;
+let lastScanTimestamp = 0;
+let isScannerRunning = false;
+
+function playScanBeep() {
+    try {
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1046.5, audioCtx.currentTime); // Tono C6 limpio
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {
+        // Ignorar si el navegador restringe audio previo a interacción
+    }
+}
+
+async function openBarcodeScannerModal() {
+    const modalEl = document.getElementById('modalScannerCamara');
+    if (!modalEl) return;
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+
+    // Resetear estados visuales
+    document.getElementById('scanner-loading').classList.remove('d-none');
+    document.getElementById('scanner-feedback').classList.add('d-none');
+    document.getElementById('scanner-variants-container').classList.add('d-none');
+    lastScannedCode = null;
+    lastScanTimestamp = 0;
+
+    // Iniciar cámara con breve delay para renderizado del modal
+    setTimeout(() => {
+        iniciarCamaraScanner();
+    }, 350);
+}
+
+async function iniciarCamaraScanner(cameraId = null) {
+    if (typeof Html5Qrcode === 'undefined') {
+        showScannerFeedback('No se pudo cargar la librería del escáner. Verifique su conexión a internet.', 'danger');
+        document.getElementById('scanner-loading').classList.add('d-none');
+        return;
+    }
+
+    try {
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("barcode-interactive");
+        }
+
+        // Listar cámaras disponibles en el selector
+        const selectCam = document.getElementById('scanner-camera-select');
+        try {
+            const devices = await Html5Qrcode.getCameras();
+            if (devices && devices.length > 0) {
+                selectCam.innerHTML = devices.map(d => `
+                    <option value="${d.id}" ${cameraId === d.id ? 'selected' : ''}>
+                        ${d.label || `Cámara ${d.id.substring(0, 5)}`}
+                    </option>
+                `).join('');
+            }
+        } catch (e) {
+            console.warn("No se pudieron listar todas las cámaras:", e);
+        }
+
+        // Si ya estaba corriendo, detener primero antes de reiniciar
+        if (isScannerRunning) {
+            await html5QrCode.stop();
+            isScannerRunning = false;
+        }
+
+        const config = {
+            fps: 15,
+            qrbox: { width: 260, height: 160 },
+            aspectRatio: 1.333333,
+            formatsToSupport: [
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.QR_CODE
+            ]
+        };
+
+        const cameraConfig = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: "environment" };
+
+        await html5QrCode.start(
+            cameraConfig,
+            config,
+            onBarcodeScannedSuccess,
+            (errorMessage) => {
+                // Frames sin lectura (normal en escaneo continuo)
+            }
+        );
+
+        isScannerRunning = true;
+        document.getElementById('scanner-loading').classList.add('d-none');
+    } catch (err) {
+        document.getElementById('scanner-loading').classList.add('d-none');
+        showScannerFeedback(`No se pudo acceder a la cámara: ${err.message || err}. Asegúrese de permitir el acceso a la cámara en el navegador.`, 'danger');
+    }
+}
+
+async function cambiarCamaraScanner(cameraId) {
+    if (cameraId) {
+        document.getElementById('scanner-loading').classList.remove('d-none');
+        await iniciarCamaraScanner(cameraId);
+    }
+}
+
+async function stopBarcodeScanner() {
+    if (html5QrCode && isScannerRunning) {
+        try {
+            await html5QrCode.stop();
+        } catch (e) {
+            console.warn("Error al detener cámara:", e);
+        }
+        isScannerRunning = false;
+    }
+}
+
+async function onBarcodeScannedSuccess(decodedText, decodedResult) {
+    const now = Date.now();
+    // Cooldown de 1.8 segundos para evitar escaneo múltiple en ráfaga del mismo código
+    if (decodedText === lastScannedCode && (now - lastScanTimestamp) < 1800) {
+        return;
+    }
+
+    lastScannedCode = decodedText;
+    lastScanTimestamp = now;
+    playScanBeep();
+
+    // Actualizar campo de búsqueda principal del POS
+    const searchInput = document.getElementById('pos-search-input');
+    if (searchInput) {
+        searchInput.value = decodedText;
+    }
+
+    showScannerFeedback(`<strong>Código leído:</strong> <code>${decodedText}</code> — Buscando en catálogo...`, 'info');
+
+    try {
+        const res = await fetch(`/api/ventas/buscar-productos?query=${encodeURIComponent(decodedText)}`);
+        const products = await res.json();
+
+        if (!products || products.length === 0) {
+            showScannerFeedback(`Código <code>${decodedText}</code> leído, pero <strong>no coincide con ningún producto</strong> en el sistema.`, 'warning');
+            return;
+        }
+
+        // Cargar catálogo visual del POS
+        loadCatalog(decodedText);
+
+        const prod = products[0];
+        const variantesDisponibles = prod.variantes.filter(v => v.stock_actual > 0);
+
+        if (variantesDisponibles.length === 0) {
+            showScannerFeedback(`⚠️ <strong>${prod.nombre_producto}</strong> encontrado, pero <strong>no tiene stock</strong> disponible.`, 'danger');
+            return;
+        }
+
+        // Caso 1: Solo hay 1 variante disponible -> Se agrega directo al carrito
+        if (variantesDisponibles.length === 1) {
+            const v = variantesDisponibles[0];
+            addToCart(v.id_variante, prod.id_producto, prod.nombre_producto, v.nombre_color, v.nombre_tamano, prod.precio_lista, v.stock_actual);
+            showScannerFeedback(`✅ <strong>¡Agregado al carrito!</strong> ${prod.nombre_producto} (${v.nombre_color} - ${v.nombre_tamano})`, 'success');
+
+            const modoContinuo = document.getElementById('scanner-continuous-mode').checked;
+            if (!modoContinuo) {
+                setTimeout(() => {
+                    stopBarcodeScanner();
+                    const modalEl = document.getElementById('modalScannerCamara');
+                    const modal = bootstrap.Modal.getInstance(modalEl);
+                    if (modal) modal.hide();
+                }, 800);
+            }
+        } 
+        // Caso 2: El producto tiene múltiples variantes (colores/talles) -> Mostrar botones táctiles
+        else {
+            showScannerFeedback(`📦 <strong>${prod.nombre_producto}</strong>: Seleccione variante que está vendiendo:`, 'primary');
+            const cont = document.getElementById('scanner-variants-container');
+            const btns = document.getElementById('scanner-variants-buttons');
+            cont.classList.remove('d-none');
+
+            btns.innerHTML = variantesDisponibles.map(v => `
+                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 fw-semibold"
+                        onclick="agregarVarianteDesdeScanner(${v.id_variante}, ${prod.id_producto}, '${prod.nombre_producto.replace(/'/g, "\\'")}', '${v.nombre_color.replace(/'/g, "\\'")}', '${v.nombre_tamano.replace(/'/g, "\\'")}', ${prod.precio_lista}, ${v.stock_actual})">
+                    ${v.nombre_color} - ${v.nombre_tamano} (${v.stock_actual} disp.)
+                </button>
+            `).join('');
+        }
+    } catch (e) {
+        showScannerFeedback(`Error al consultar producto: ${e.message}`, 'danger');
+    }
+}
+
+function agregarVarianteDesdeScanner(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockActual) {
+    addToCart(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockActual);
+    showScannerFeedback(`✅ <strong>¡Agregado al carrito!</strong> ${nombreProducto} (${nombreColor} - ${nombreTamano})`, 'success');
+    document.getElementById('scanner-variants-container').classList.add('d-none');
+
+    const modoContinuo = document.getElementById('scanner-continuous-mode').checked;
+    if (!modoContinuo) {
+        setTimeout(() => {
+            stopBarcodeScanner();
+            const modalEl = document.getElementById('modalScannerCamara');
+            const modal = bootstrap.Modal.getInstance(modalEl);
+            if (modal) modal.hide();
+        }, 500);
+    }
+}
+
+function showScannerFeedback(htmlMessage, type = 'info') {
+    const box = document.getElementById('scanner-feedback');
+    if (!box) return;
+    box.className = `mt-2 p-2 rounded-2 small text-start alert alert-${type} mb-0`;
+    box.innerHTML = htmlMessage;
+    box.classList.remove('d-none');
 }
