@@ -44,8 +44,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Sistema de Gestión de Marroquinería",
-    description="Aplicación local para gestión de marroquinería",
+    title="C&F Multitienda - Gestión y Tienda Online",
+    description="Sistema de gestión comercial y e-commerce para C&F Multitienda",
     version="1.0.0",
     lifespan=lifespan
 )

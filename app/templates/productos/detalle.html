@@ -90,11 +90,11 @@
                         <span class="text-muted d-block fw-semibold mb-1">Precios Tienda Web:</span>
                         <div class="d-flex justify-content-between">
                             <span class="text-muted">Lista Web (Tarjetas):</span>
-                            <strong>${{ "%.2f"|format((producto.precio_lista * 1.25) * 1.05) }}</strong>
+                            <strong>${{ "%.2f"|format((producto.precio_lista|float * 1.25) * 1.05) }}</strong>
                         </div>
                         <div class="d-flex justify-content-between text-success">
                             <span>Transferencia (20% OFF):</span>
-                            <strong>${{ "%.2f"|format(((producto.precio_lista * 1.25) * 1.05) * 0.80) }}</strong>
+                            <strong>${{ "%.2f"|format(((producto.precio_lista|float * 1.25) * 1.05) * 0.80) }}</strong>
                         </div>
                     </div>
                 </div>

@@ -4,8 +4,12 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Sistema de Gestión{% endblock %} - Marroquinería</title>
+    <title>{% block title %}Sistema de Gestión{% endblock %} - C&F Multitienda</title>
     <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg">
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,8 +28,8 @@
     <!-- Sidebar Fija -->
     <aside id="sidebar">
         <a href="/dashboard" class="brand d-flex align-items-center">
-            <img src="/static/img/logo.jpg" alt="Logo" class="rounded shadow-sm me-2" style="height: 32px; width: 32px; object-fit: cover;">
-            <span class="fw-bold">Marroquinería</span>
+            <img src="/static/img/logo.jpg" alt="Logo" class="rounded shadow-sm me-2" style="height: 36px; width: 36px; object-fit: cover;">
+            <span class="fw-bold">C&F Multitienda</span>
         </a>
 
         <div class="py-3">
@@ -40,6 +44,12 @@
                     <a href="/productos" class="nav-link {% if active_menu == 'productos' %}active{% endif %}">
                         <i class="bi bi-box-seam"></i>
                         <span>Productos</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="/admin/cargador-rapido" class="nav-link {% if active_menu == 'cargador_rapido' %}active{% endif %}">
+                        <i class="bi bi-lightning-charge-fill text-warning"></i>
+                        <span class="fw-semibold">Cargador Rápido</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -121,9 +131,9 @@
                     <i class="bi bi-list fs-5"></i>
                 </button>
                 <div class="d-flex align-items-center gap-2">
-    <img src="/static/img/logo.jpg" alt="Logo" style="height: 30px; width: auto;">
-    <h5 class="mb-0 text-truncate fw-bold">Marroquinería CyF</h5>
-</div>
+                    <img src="/static/img/logo.jpg" alt="Logo" class="rounded" style="height: 32px; width: 32px; object-fit: cover;">
+                    <h5 class="mb-0 text-truncate fw-bold">C&F Multitienda</h5>
+                </div>
             </div>
 
             <div class="ms-auto d-flex align-items-center gap-3">

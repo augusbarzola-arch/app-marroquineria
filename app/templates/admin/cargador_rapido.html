@@ -1,0 +1,616 @@
+{% extends "base.html" %}
+
+{% block title %}Cargador Rápido de Artículos{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+    <!-- Encabezado -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+            <h3 class="fw-bold mb-1 d-flex align-items-center gap-2">
+                <i class="bi bi-lightning-charge-fill text-warning"></i>
+                Cargador Rápido de Artículos
+            </h3>
+            <p class="text-secondary small mb-0">
+                Importa datos y fotos directamente pegando el enlace de tus proveedores o carga productos nuevos en segundos para el POS y la Tienda Online.
+            </p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/productos" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Volver a Productos
+            </a>
+            <a href="/tienda" target="_blank" class="btn btn-outline-info">
+                <i class="bi bi-shop me-1"></i> Ver Tienda
+            </a>
+        </div>
+    </div>
+
+    <!-- PASO 1: IMPORTADOR DESDE PROVEEDOR -->
+    <div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, rgba(255, 193, 7, 0.08) 0%, rgba(13, 110, 253, 0.05) 100%);">
+        <div class="card-body p-4">
+            <div class="row align-items-center g-3">
+                <div class="col-lg-3">
+                    <span class="badge bg-warning text-dark mb-2 px-2.5 py-1.5 fw-bold">
+                        <i class="bi bi-magic me-1"></i> Importación Automática
+                    </span>
+                    <h5 class="fw-bold mb-1">Enlace del Proveedor</h5>
+                    <p class="text-secondary small mb-0">Pega el link de UVA, Lesedife, Celeste y Blanca o similar.</p>
+                </div>
+                <div class="col-lg-9">
+                    <div class="input-group input-group-lg shadow-sm">
+                        <span class="input-group-text bg-body border-end-0">
+                            <i class="bi bi-link-45deg fs-4 text-primary"></i>
+                        </span>
+                        <input type="url" id="input-supplier-url" class="form-control border-start-0" 
+                               placeholder="Ej: https://www.marroquineriauva.com.ar/productos/mochila-ejecutiva-cod-510270026/"
+                               autocomplete="off">
+                        <button class="btn btn-warning fw-bold px-4 d-flex align-items-center gap-2" type="button" id="btn-scrape" onclick="ejecutarScraping()">
+                            <span id="spinner-scrape" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                            <i class="bi bi-lightning-fill" id="icon-scrape"></i>
+                            <span id="text-scrape">Extraer Datos y Fotos</span>
+                        </button>
+                    </div>
+                    <div id="scrape-alert" class="small mt-2 d-none"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="form-cargador-rapido" onsubmit="event.preventDefault(); guardarProducto();">
+        <div class="row g-4">
+            <!-- COLUMNA IZQUIERDA: DATOS PRINCIPALES, PRECIOS Y VARIANTES -->
+            <div class="col-lg-8">
+                <!-- Tarjeta: Datos Generales -->
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-transparent py-3 border-0">
+                        <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-card-text text-primary"></i> 1. Información del Producto
+                        </h5>
+                    </div>
+                    <div class="card-body pt-0">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label fw-semibold">Nombre del Producto <span class="text-danger">*</span></label>
+                                <input type="text" id="prod-nombre" class="form-control form-control-lg" required placeholder="Ej: Mochila Urbana Antirrobo Impermeable">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Código / SKU <small class="text-muted">(Proveedor o 8 dígitos)</small></label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                                    <input type="text" id="prod-sku" class="form-control" placeholder="Ej: 51027026">
+                                </div>
+                                <div class="form-text">Usado para el escáner de código de barras.</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Categoría <span class="text-danger">*</span></label>
+                                <select id="prod-categoria" class="form-select" required>
+                                    <option value="" disabled selected>Seleccione categoría...</option>
+                                    {% for c in categorias %}
+                                    <option value="{{ c.id_categoria }}">{{ c.nombre_categoria }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
+                                <select id="prod-material" class="form-select" required>
+                                    <option value="" disabled selected>Seleccione material...</option>
+                                    {% for m in materiales %}
+                                    <option value="{{ m.id_material }}">{{ m.nombre_material }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Descripción</label>
+                                <textarea id="prod-descripcion" class="form-control" rows="3" placeholder="Detalles, bolsillos, forrería, capacidad, etc."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjeta: Precios y Rentabilidad -->
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-transparent py-3 border-0">
+                        <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-currency-dollar text-success"></i> 2. Precios y Rentabilidad
+                        </h5>
+                    </div>
+                    <div class="card-body pt-0">
+                        <div class="row g-3 align-items-center">
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Costo Proveedor ($) <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" step="0.01" min="0" id="prod-costo" class="form-control fw-bold" placeholder="0.00" oninput="recalcularPrecios('costo')" required>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Margen Ganancia</label>
+                                <div class="btn-group w-100" role="group">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(50)">+50%</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(70)">+70%</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(100)">+100%</button>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Precio de Lista / Venta ($) <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-success-subtle text-success fw-bold">$</span>
+                                    <input type="number" step="0.01" min="0" id="prod-lista" class="form-control fw-bold fs-5 text-success" placeholder="0.00" oninput="recalcularPrecios('lista')" required>
+                                </div>
+                            </div>
+
+                            <div class="col-12 mt-3">
+                                <div class="p-3 rounded-3 bg-body-tertiary border d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                    <div>
+                                        <small class="text-muted d-block">Precio Web Transferencia (20% OFF Automático):</small>
+                                        <span class="fs-4 fw-extrabold text-success" id="preview-precio-transf">$0.00</span>
+                                    </div>
+                                    <div class="text-end">
+                                        <small class="text-muted d-block">Ganancia estimada sobre lista:</small>
+                                        <span class="fw-bold" id="preview-ganancia">$0.00 (0%)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjeta: Variantes y Stock Inicial -->
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-header bg-transparent py-3 border-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-boxes text-info"></i> 3. Variantes y Stock Inicial
+                        </h5>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="agregarFilaVariante()">
+                            <i class="bi bi-plus-lg me-1"></i> Agregar Variante
+                        </button>
+                    </div>
+                    <div class="card-body pt-0">
+                        <p class="text-secondary small mb-3">
+                            Define las combinaciones de color y talle que recibiste del proveedor para controlar el stock en el Punto de Venta (POS) y la Tienda Web.
+                        </p>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0" id="tabla-variantes">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 35%;">Color</th>
+                                        <th style="width: 30%;">Tamaño</th>
+                                        <th style="width: 15%;">Stock Inicial</th>
+                                        <th style="width: 15%;">Stock Mínimo</th>
+                                        <th style="width: 5%;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-variantes">
+                                    <!-- Las filas se generan dinámicamente -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: FOTOS DEL PRODUCTO Y ACCIONES -->
+            <div class="col-lg-4">
+                <!-- Tarjeta: Galería de Fotos -->
+                <div class="card border-0 shadow-sm mb-4 sticky-top" style="top: 80px; z-index: 10;">
+                    <div class="card-header bg-transparent py-3 border-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-images text-warning"></i> 4. Fotos del Producto
+                        </h5>
+                        <span class="badge bg-secondary" id="badge-cant-fotos">0 fotos</span>
+                    </div>
+                    <div class="card-body pt-0">
+                        <p class="text-secondary small mb-3">
+                            Las fotos extraídas aparecerán abajo. La primera foto será la portada. También puedes subir archivos o agregar links.
+                        </p>
+
+                        <!-- Controles de agregado manual -->
+                        <div class="mb-3">
+                            <div class="input-group mb-2">
+                                <input type="url" id="input-add-img-url" class="form-control form-control-sm" placeholder="https://.../foto.webp">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="agregarFotoManual()">
+                                    <i class="bi bi-plus-circle"></i>
+                                </button>
+                            </div>
+                            <div>
+                                <label class="btn btn-outline-primary btn-sm w-100 d-flex align-items-center justify-content-center gap-2">
+                                    <i class="bi bi-upload"></i> Subir foto desde este dispositivo
+                                    <input type="file" id="file-upload-input" accept="image/*" class="d-none" onchange="subirFotoLocal(this)">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Grilla de Imágenes -->
+                        <div id="galeria-preview" class="row g-2 mb-3" style="max-height: 380px; overflow-y: auto;">
+                            <!-- Inyectado por JS -->
+                        </div>
+
+                        <hr>
+
+                        <!-- BOTÓN PUBLICAR -->
+                        <button type="submit" class="btn btn-primary btn-lg w-100 py-3 fw-bold shadow d-flex align-items-center justify-content-center gap-2" id="btn-guardar">
+                            <span id="spinner-guardar" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                            <i class="bi bi-cloud-arrow-up-fill fs-5" id="icon-guardar"></i>
+                            <span id="text-guardar">Publicar en Tienda y POS</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Modal Éxito -->
+<div class="modal fade" id="modalExito" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-body text-center p-4">
+                <div class="mb-3">
+                    <i class="bi bi-check-circle-fill text-success" style="font-size: 3.5rem;"></i>
+                </div>
+                <h4 class="fw-bold mb-2">¡Producto Publicado con Éxito!</h4>
+                <p class="text-secondary small mb-4" id="modal-msg-exito">El producto ya está disponible para vender en el POS y para compras online.</p>
+                <div class="d-grid gap-2">
+                    <a href="#" id="modal-link-tienda" target="_blank" class="btn btn-success fw-bold py-2">
+                        <i class="bi bi-eye me-2"></i> Ver Producto en la Tienda Online
+                    </a>
+                    <a href="/ventas/pos" class="btn btn-outline-dark py-2">
+                        <i class="bi bi-cart-check me-2"></i> Ir al Punto de Venta (POS)
+                    </a>
+                    <button type="button" class="btn btn-link text-decoration-none text-muted" onclick="reiniciarFormulario()">
+                        <i class="bi bi-arrow-repeat me-1"></i> Cargar otro artículo
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Catálogos precargados de la base de datos
+    const COLORES = {{ colores | tojson }};
+    const TAMANOS = {{ tamanos | tojson }};
+    let imagenesCargadas = [];
+
+    // Inicializar variantes con 1 fila por defecto
+    document.addEventListener("DOMContentLoaded", function() {
+        agregarFilaVariante();
+        actualizarGaleria();
+
+        // Atajo Enter en el input del proveedor
+        document.getElementById("input-supplier-url").addEventListener("keydown", function(e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                ejecutarScraping();
+            }
+        });
+    });
+
+    // 1. Scraping del Proveedor
+    async function ejecutarScraping() {
+        const urlInput = document.getElementById("input-supplier-url");
+        const url = urlInput.value.trim();
+        const alertBox = document.getElementById("scrape-alert");
+        const btn = document.getElementById("btn-scrape");
+        const spinner = document.getElementById("spinner-scrape");
+        const icon = document.getElementById("icon-scrape");
+        const text = document.getElementById("text-scrape");
+
+        if (!url) {
+            mostrarAlertaScrape("Por favor ingresa o pega el link del producto del proveedor.", "warning");
+            return;
+        }
+
+        // Estado cargando
+        btn.disabled = true;
+        spinner.classList.remove("d-none");
+        icon.classList.add("d-none");
+        text.innerText = "Extrayendo...";
+        alertBox.classList.add("d-none");
+
+        try {
+            const resp = await fetch(`/api/admin/scraper-proveedor?url=${encodeURIComponent(url)}`);
+            const res = await resp.json();
+
+            if (!resp.ok || !res.success) {
+                throw new Error(res.detail || "No se pudieron obtener datos de la URL.");
+            }
+
+            const data = res.data;
+
+            // Rellenar campos
+            if (data.nombre_producto) document.getElementById("prod-nombre").value = data.nombre_producto;
+            if (data.sku) document.getElementById("prod-sku").value = data.sku;
+            if (data.descripcion) document.getElementById("prod-descripcion").value = data.descripcion;
+
+            if (data.precio_costo && data.precio_costo > 0) {
+                document.getElementById("prod-costo").value = data.precio_costo;
+                aplicarMargen(70); // 70% de ganancia por defecto
+            }
+
+            // Fotos
+            if (data.imagenes && data.imagenes.length > 0) {
+                imagenesCargadas = [...data.imagenes];
+                actualizarGaleria();
+            }
+
+            mostrarAlertaScrape(`¡Datos extraídos con éxito! (${data.imagenes ? data.imagenes.length : 0} fotos)`, "success");
+        } catch (err) {
+            mostrarAlertaScrape(err.message, "danger");
+        } finally {
+            btn.disabled = false;
+            spinner.classList.add("d-none");
+            icon.classList.remove("d-none");
+            text.innerText = "Extraer Datos y Fotos";
+        }
+    }
+
+    function mostrarAlertaScrape(msg, tipo) {
+        const alertBox = document.getElementById("scrape-alert");
+        alertBox.className = `alert alert-${tipo} py-2 px-3 small mt-2 mb-0`;
+        alertBox.innerHTML = msg;
+        alertBox.classList.remove("d-none");
+    }
+
+    // 2. Cálculo de Precios
+    function recalcularPrecios(origen) {
+        const costo = parseFloat(document.getElementById("prod-costo").value) || 0;
+        let lista = parseFloat(document.getElementById("prod-lista").value) || 0;
+
+        if (origen === "costo" && costo > 0 && lista === 0) {
+            lista = Math.round(costo * 1.7);
+            document.getElementById("prod-lista").value = lista;
+        }
+
+        const transf = Math.round(lista * 0.8);
+        document.getElementById("preview-precio-transf").innerText = `$${transf.toLocaleString('es-AR')}`;
+
+        if (costo > 0 && lista > 0) {
+            const ganancia = lista - costo;
+            const margenPct = Math.round((ganancia / costo) * 100);
+            document.getElementById("preview-ganancia").innerText = `$${ganancia.toLocaleString('es-AR')} (+${margenPct}%)`;
+        } else {
+            document.getElementById("preview-ganancia").innerText = "$0.00 (0%)";
+        }
+    }
+
+    function aplicarMargen(porcentaje) {
+        const costo = parseFloat(document.getElementById("prod-costo").value) || 0;
+        if (costo > 0) {
+            const nuevoPrecio = Math.round(costo * (1 + (porcentaje / 100)));
+            document.getElementById("prod-lista").value = nuevoPrecio;
+            recalcularPrecios("lista");
+        }
+    }
+
+    // 3. Manejo de Variantes Dinámicas
+    function agregarFilaVariante(idColor = null, idTamano = null, stock = 1, stockMin = 1) {
+        const tbody = document.getElementById("tbody-variantes");
+        const row = document.createElement("tr");
+
+        let opcionesColor = COLORES.map(c => `
+            <option value="${c.id_color}" ${idColor === c.id_color ? 'selected' : ''}>
+                ${c.nombre_color}
+            </option>
+        `).join("");
+
+        let opcionesTamano = TAMANOS.map(t => `
+            <option value="${t.id_tamano}" ${idTamano === t.id_tamano ? 'selected' : ''}>
+                ${t.nombre_tamano}
+            </option>
+        `).join("");
+
+        row.innerHTML = `
+            <td>
+                <select class="form-select form-select-sm var-color" required>
+                    ${opcionesColor}
+                </select>
+            </td>
+            <td>
+                <select class="form-select form-select-sm var-tamano" required>
+                    ${opcionesTamano}
+                </select>
+            </td>
+            <td>
+                <input type="number" min="0" class="form-control form-control-sm var-stock" value="${stock}" required>
+            </td>
+            <td>
+                <input type="number" min="0" class="form-control form-control-sm var-min" value="${stockMin}">
+            </td>
+            <td class="text-end">
+                <button type="button" class="btn btn-outline-danger btn-sm border-0" onclick="eliminarFilaVariante(this)">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </td>
+        `;
+
+        tbody.appendChild(row);
+    }
+
+    function eliminarFilaVariante(btn) {
+        const tbody = document.getElementById("tbody-variantes");
+        if (tbody.querySelectorAll("tr").length > 1) {
+            btn.closest("tr").remove();
+        } else {
+            alert("Debe quedar al menos una variante configurada.");
+        }
+    }
+
+    // 4. Galería de Fotos
+    function actualizarGaleria() {
+        const contenedor = document.getElementById("galeria-preview");
+        document.getElementById("badge-cant-fotos").innerText = `${imagenesCargadas.length} fotos`;
+
+        if (imagenesCargadas.length === 0) {
+            contenedor.innerHTML = `
+                <div class="col-12 text-center py-4 text-muted border border-dashed rounded-3">
+                    <i class="bi bi-image fs-1 d-block mb-1 opacity-50"></i>
+                    <small>No hay imágenes añadidas aún.</small>
+                </div>
+            `;
+            return;
+        }
+
+        contenedor.innerHTML = imagenesCargadas.map((url, idx) => `
+            <div class="col-6 col-md-4 position-relative">
+                <div class="card h-100 border ${idx === 0 ? 'border-primary border-2 shadow-sm' : ''} overflow-hidden">
+                    <img src="${url}" class="card-img-top" style="height: 110px; object-fit: contain; background: #fff;" alt="Foto ${idx + 1}" onerror="this.src='/static/img/logo.jpg'">
+                    <div class="p-1.5 d-flex justify-content-between align-items-center bg-body-tertiary">
+                        <button type="button" class="btn btn-xs ${idx === 0 ? 'btn-primary' : 'btn-outline-secondary'}" onclick="hacerPortada(${idx})" title="Hacer Portada">
+                            <i class="bi bi-star${idx === 0 ? '-fill' : ''}"></i> ${idx === 0 ? 'Portada' : ''}
+                        </button>
+                        <button type="button" class="btn btn-xs btn-outline-danger" onclick="eliminarFoto(${idx})" title="Eliminar">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function hacerPortada(idx) {
+        if (idx > 0) {
+            const [item] = imagenesCargadas.splice(idx, 1);
+            imagenesCargadas.unshift(item);
+            actualizarGaleria();
+        }
+    }
+
+    function eliminarFoto(idx) {
+        imagenesCargadas.splice(idx, 1);
+        actualizarGaleria();
+    }
+
+    function agregarFotoManual() {
+        const input = document.getElementById("input-add-img-url");
+        const url = input.value.trim();
+        if (url) {
+            imagenesCargadas.push(url);
+            actualizarGaleria();
+            input.value = "";
+        }
+    }
+
+    async function subirFotoLocal(input) {
+        if (!input.files || input.files.length === 0) return;
+        const file = input.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const resp = await fetch("/api/admin/subir-imagen-local", {
+                method: "POST",
+                body: formData
+            });
+            const res = await resp.json();
+            if (!resp.ok) throw new Error(res.detail || "Error al subir imagen.");
+            imagenesCargadas.push(res.url);
+            actualizarGaleria();
+        } catch (e) {
+            alert("No se pudo subir la imagen: " + e.message);
+        } finally {
+            input.value = "";
+        }
+    }
+
+    // 5. Guardar Producto Completo
+    async function guardarProducto() {
+        const btn = document.getElementById("btn-guardar");
+        const spinner = document.getElementById("spinner-guardar");
+        const icon = document.getElementById("icon-guardar");
+        const text = document.getElementById("text-guardar");
+
+        const nombre = document.getElementById("prod-nombre").value.trim();
+        const sku = document.getElementById("prod-sku").value.trim() || null;
+        const categoria = parseInt(document.getElementById("prod-categoria").value);
+        const material = parseInt(document.getElementById("prod-material").value);
+        const descripcion = document.getElementById("prod-descripcion").value.trim() || null;
+        const costo = parseFloat(document.getElementById("prod-costo").value) || 0;
+        const lista = parseFloat(document.getElementById("prod-lista").value) || 0;
+
+        if (!nombre || isNaN(categoria) || isNaN(material) || costo < 0 || lista <= 0) {
+            alert("Por favor completa los campos obligatorios: Nombre, Categoría, Material, Costo y Precio de Lista.");
+            return;
+        }
+
+        // Variantes
+        const filas = document.querySelectorAll("#tbody-variantes tr");
+        const variantes = [];
+        filas.forEach(f => {
+            const col = parseInt(f.querySelector(".var-color").value);
+            const tam = parseInt(f.querySelector(".var-tamano").value);
+            const stk = parseInt(f.querySelector(".var-stock").value) || 0;
+            const min = parseInt(f.querySelector(".var-min").value) || 0;
+            variantes.push({
+                id_color: col,
+                id_tamano: tam,
+                stock_actual: stk,
+                stock_minimo: min
+            });
+        });
+
+        const payload = {
+            sku: sku,
+            nombre_producto: nombre,
+            descripcion: descripcion,
+            id_categoria: categoria,
+            id_material: material,
+            precio_costo: costo,
+            precio_lista: lista,
+            variantes: variantes,
+            imagenes: imagenesCargadas
+        };
+
+        btn.disabled = true;
+        spinner.classList.remove("d-none");
+        icon.classList.add("d-none");
+        text.innerText = "Publicando...";
+
+        try {
+            const resp = await fetch("/api/admin/cargador-rapido", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const res = await resp.json();
+            if (!resp.ok || !res.success) {
+                throw new Error(res.detail || "No se pudo guardar el producto.");
+            }
+
+            // Éxito: Abrir modal
+            document.getElementById("modal-msg-exito").innerText = `El producto "${nombre}" (SKU: ${res.id_producto}) fue guardado con éxito.`;
+            document.getElementById("modal-link-tienda").href = `/tienda/producto/${res.id_producto}`;
+            const modal = new bootstrap.Modal(document.getElementById("modalExito"));
+            modal.show();
+
+        } catch (err) {
+            alert("Error al publicar producto: " + err.message);
+        } finally {
+            btn.disabled = false;
+            spinner.classList.add("d-none");
+            icon.classList.remove("d-none");
+            text.innerText = "Publicar en Tienda y POS";
+        }
+    }
+
+    function reiniciarFormulario() {
+        const modal = bootstrap.Modal.getInstance(document.getElementById("modalExito"));
+        if (modal) modal.hide();
+        document.getElementById("form-cargador-rapido").reset();
+        document.getElementById("input-supplier-url").value = "";
+        document.getElementById("scrape-alert").classList.add("d-none");
+        document.getElementById("tbody-variantes").innerHTML = "";
+        imagenesCargadas = [];
+        agregarFilaVariante();
+        actualizarGaleria();
+        recalcularPrecios("costo");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+</script>
+{% endblock %}

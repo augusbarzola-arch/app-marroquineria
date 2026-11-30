@@ -1,0 +1,42 @@
+{
+  "name": "C&F Multitienda",
+  "short_name": "C&F Multitienda",
+  "description": "Sistema de Ventas, POS y Tienda Online de C&F Multitienda",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/static/img/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Punto de Venta (POS)",
+      "short_name": "POS",
+      "description": "Cobrar y escanear ventas en el mostrador",
+      "url": "/ventas/pos",
+      "icons": [{ "src": "/static/img/logo.jpg", "sizes": "192x192" }]
+    },
+    {
+      "name": "Cargador Rápido",
+      "short_name": "Cargador",
+      "description": "Cargar o importar artículos rápidamente",
+      "url": "/admin/cargador-rapido",
+      "icons": [{ "src": "/static/img/logo.jpg", "sizes": "192x192" }]
+    },
+    {
+      "name": "Tienda Online",
+      "short_name": "Tienda",
+      "description": "Ver catálogo público de la tienda",
+      "url": "/tienda",
+      "icons": [{ "src": "/static/img/logo.jpg", "sizes": "192x192" }]
+    }
+  ]
+}
