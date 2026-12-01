@@ -331,6 +331,28 @@
             cantidad: it.cantidad
         }));
 
+        // Calcular métricas reales para evento InitiateCheckout de Meta
+        const totalItems = cart.reduce((acc, it) => acc + (it.cantidad || 1), 0);
+        const contentIds = cart.map(it => it.sku || ('PROD-' + it.id_producto));
+        const selectZona = document.getElementById('cust-zona');
+        const selectedOpt = selectZona.options[selectZona.selectedIndex];
+        const costoBase = parseFloat(selectedOpt.getAttribute('data-costo') || 3000);
+        const esRetiro = selectZona.value.toLowerCase().includes('retiro');
+        const subLista = cart.reduce((acc, it) => acc + (it.precio_lista_web * it.cantidad), 0);
+        const subTransf = cart.reduce((acc, it) => acc + (it.precio_transferencia * it.cantidad), 0);
+        const envio = (esRetiro || subLista >= ENVIO_GRATIS_MINIMO) ? 0 : costoBase;
+        const valorCheckout = method === 'TRANSFERENCIA' ? (subTransf + envio) : (subLista + envio);
+
+        if (typeof window.cfTrackMetaEvent === 'function') {
+            window.cfTrackMetaEvent('InitiateCheckout', {
+                content_ids: contentIds,
+                content_type: 'product',
+                value: Number(valorCheckout.toFixed(2)),
+                currency: 'ARS',
+                num_items: totalItems
+            });
+        }
+
         const spinner = document.getElementById('checkout-spinner');
         const btnTransf = document.getElementById('btn-pay-transfer');
         const btnMP = document.getElementById('btn-pay-mp');

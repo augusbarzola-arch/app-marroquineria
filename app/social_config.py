@@ -62,4 +62,5 @@ def get_store_social_config() -> Dict[str, Any]:
         "horarios": settings.TIENDA_HORARIOS,
         "meta_pixel_id": (settings.META_PIXEL_ID or "").strip(),
         "meta_domain_verification": (settings.META_DOMAIN_VERIFICATION or "").strip(),
+        "debug": bool(settings.DEBUG),
     }

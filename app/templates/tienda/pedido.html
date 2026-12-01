@@ -290,5 +290,36 @@
             }
         });
     }
+    document.addEventListener('DOMContentLoaded', function() {
+        const estadoPedido = "{{ pedido.estado }}";
+        const statusParam = "{{ status_param or '' }}";
+        const codigoPedido = "{{ pedido.codigo_seguimiento }}";
+        const storageKey = "cf_meta_purchased_" + codigoPedido;
+
+        if (estadoPedido !== "CANCELADO" && statusParam !== "failure" && !localStorage.getItem(storageKey)) {
+            if (typeof window.cfTrackMetaEvent === 'function') {
+                const detalles = [
+                    {% for it in pedido.detalles %}
+                    {
+                        sku: "{{ (it.sku or ('PROD-' ~ it.id_producto)) | replace('"', '\\"') }}",
+                        cantidad: {{ it.cantidad }}
+                    }{% if not loop.last %},{% endif %}
+                    {% endfor %}
+                ];
+                const contentIds = detalles.map(d => d.sku);
+                const numItems = detalles.reduce((acc, d) => acc + (d.cantidad || 1), 0);
+
+                window.cfTrackMetaEvent('Purchase', {
+                    content_ids: contentIds,
+                    content_type: 'product',
+                    value: Number({{ "%.2f"|format(pedido.total) }}),
+                    currency: 'ARS',
+                    num_items: numItems
+                }, "purchase_" + codigoPedido);
+
+                localStorage.setItem(storageKey, "1");
+            }
+        }
+    });
 </script>
 {% endblock %}

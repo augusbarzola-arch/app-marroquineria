@@ -158,6 +158,7 @@ class EcommerceRepository:
                     dp.cantidad,
                     dp.precio_unitario_cobrado,
                     dp.subtotal,
+                    p.id_producto,
                     p.nombre_producto,
                     p.sku,
                     col.nombre_color,

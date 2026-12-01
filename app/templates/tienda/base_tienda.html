@@ -13,6 +13,9 @@
     <meta name="theme-color" content="#0B0B0B">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    {% if store_cfg.meta_domain_verification %}
+    <meta name="facebook-domain-verification" content="{{ store_cfg.meta_domain_verification }}">
+    {% endif %}
     <!-- Google Fonts: Archivo Black (Títulos) & Inter (Textos) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -306,6 +309,53 @@
             }
         }
     </style>
+    {% if store_cfg.meta_pixel_id and not store_cfg.debug %}
+    <!-- Meta Pixel Code (desactivado automáticamente en localhost / desarrollo) -->
+    <script>
+        (function() {
+            var host = (window.location.hostname || '').toLowerCase();
+            if (host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') {
+                return;
+            }
+            !function(f,b,e,v,n,t,s)
+            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+            n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s)}(window, document,'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
+            fbq('init', '{{ store_cfg.meta_pixel_id }}');
+            fbq('track', 'PageView');
+
+            // Seguimiento SPA en cambios de ruta via History API
+            var origPushState = history.pushState;
+            history.pushState = function() {
+                origPushState.apply(this, arguments);
+                if (typeof window.fbq === 'function') fbq('track', 'PageView');
+            };
+            window.addEventListener('popstate', function() {
+                if (typeof window.fbq === 'function') fbq('track', 'PageView');
+            });
+        })();
+    </script>
+    <noscript>
+        <img height="1" width="1" style="display:none"
+             src="https://www.facebook.com/tr?id={{ store_cfg.meta_pixel_id }}&ev=PageView&noscript=1"/>
+    </noscript>
+    <!-- End Meta Pixel Code -->
+    {% endif %}
+    <script>
+        window.cfTrackMetaEvent = function(eventName, params, eventId) {
+            if (typeof window.fbq === 'function') {
+                if (eventId) {
+                    window.fbq('track', eventName, params || {}, { eventID: eventId });
+                } else {
+                    window.fbq('track', eventName, params || {});
+                }
+            }
+        };
+    </script>
     {% block head_extra %}{% endblock %}
 </head>
 <body>

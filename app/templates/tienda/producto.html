@@ -149,12 +149,26 @@
 <script>
     const productoData = {
         id_producto: {{ producto.id_producto }},
+        sku: "{{ (producto.sku or ('PROD-' ~ producto.id_producto)) | replace('"', '\\"') }}",
         nombre_producto: "{{ producto.nombre_producto | replace('"', '\\"') }}",
         precio_base: {{ producto.precios.precio_base }},
         precio_lista_web: {{ producto.precios.precio_lista_web }},
         precio_transferencia: {{ producto.precios.precio_transferencia }},
         imagen: "{{ producto.imagenes[0].url_imagen if producto.imagenes else '' }}"
     };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof window.cfTrackMetaEvent === 'function') {
+            window.cfTrackMetaEvent('ViewContent', {
+                content_ids: [productoData.sku],
+                content_name: productoData.nombre_producto,
+                content_type: 'product',
+                value: Number(productoData.precio_lista_web),
+                currency: 'ARS',
+                num_items: 1
+            });
+        }
+    });
 
     function changeMainImage(url, btn) {
         document.getElementById('main-product-img').src = url;
@@ -200,6 +214,7 @@
             cart.push({
                 id_variante: idVariante,
                 id_producto: productoData.id_producto,
+                sku: productoData.sku,
                 nombre_producto: productoData.nombre_producto,
                 color: color,
                 tamano: tamano,
@@ -212,6 +227,17 @@
         }
 
         saveCart(cart);
+
+        if (typeof window.cfTrackMetaEvent === 'function') {
+            window.cfTrackMetaEvent('AddToCart', {
+                content_ids: [productoData.sku],
+                content_name: productoData.nombre_producto,
+                content_type: 'product',
+                value: Number((productoData.precio_lista_web * cantidad).toFixed(2)),
+                currency: 'ARS',
+                num_items: cantidad
+            });
+        }
 
         // Feedback
         const alertBox = document.getElementById('cart-alert-success');
