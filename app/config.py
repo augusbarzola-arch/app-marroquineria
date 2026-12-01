@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # Mercado Pago
     MP_ACCESS_TOKEN: str = "TEST-0000000000000000-000000-00000000000000000000000000000000-000000000"
     MP_WEBHOOK_SECRET: str = ""
+    MP_PAYMENT_LINK: str = ""
+
+    # Seguridad Panel Admin / POS (se activa automáticamente al definir ADMIN_PASSWORD en entorno)
+    ADMIN_USER: str = "admin"
+    ADMIN_PASSWORD: str = ""
+    ADMIN_SESSION_SECRET: str = ""
 
     # Datos bancarios para transferencias
     BANK_ALIAS: str = "marroquineria.parana"

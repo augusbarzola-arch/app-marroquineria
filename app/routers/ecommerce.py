@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.config import settings
 from app.social_config import build_whatsapp_url
+from app.security import read_validated_upload
 from app.templating import templates
 from app.database import DatabaseError, RecordNotFoundError
 from app.models.ecommerce import (
@@ -136,7 +137,8 @@ def tienda_pedido_seguimiento(request: Request, codigo: str, status_param: Optio
             "bank_titular": settings.BANK_TITULAR,
             "bank_banco": settings.BANK_BANCO,
             "whatsapp_numero": settings.WHATSAPP_NUMERO,
-            "whatsapp_url": whatsapp_url
+            "whatsapp_url": whatsapp_url,
+            "mp_payment_link": (settings.MP_PAYMENT_LINK or "").strip()
         }
     )
 
@@ -195,21 +197,19 @@ def api_checkout_mercadopago(datos: CheckoutMercadoPagoCreate):
 
 @router.post("/api/tienda/pedidos/{codigo}/comprobante")
 async def api_subir_comprobante(codigo: str, comprobante: UploadFile = File(...)):
-    """Permite al cliente subir la foto del comprobante de transferencia bancaria."""
+    """Permite al cliente subir la foto o PDF del comprobante validando magic bytes."""
     pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
     if not pedido:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
 
-    ext = Path(comprobante.filename).suffix.lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".pdf", ".webp"]:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Formato no válido (solo JPG, PNG, WEBP o PDF)")
+    content, ext = await read_validated_upload(comprobante, allow_pdf=True)
 
     upload_folder = settings.upload_path / "comprobantes"
     nuevo_nombre = f"comp_{codigo}_{uuid.uuid4().hex[:6]}{ext}"
     destino = upload_folder / nuevo_nombre
 
     with open(destino, "wb") as buffer:
-        shutil.copyfileobj(comprobante.file, buffer)
+        buffer.write(content)
 
     url_relativa = f"/static/uploads/comprobantes/{nuevo_nombre}"
 
@@ -310,17 +310,15 @@ def admin_cambiar_estado_pedido(id_pedido: int, nuevo_estado: str = Form(...)):
 
 @router.post("/admin/ecommerce/productos/{id_producto}/imagenes")
 async def admin_subir_imagen_producto(id_producto: int, imagen: UploadFile = File(...), es_portada: bool = Form(False)):
-    """Sube una foto de producto a disco local y la asocia en la base de datos."""
-    ext = Path(imagen.filename).suffix.lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Formato de imagen no admitido")
+    """Sube una foto de producto a disco local validando magic bytes."""
+    content, ext = await read_validated_upload(imagen, allow_pdf=False)
 
     upload_folder = settings.upload_path / "productos"
     nuevo_nombre = f"prod_{id_producto}_{uuid.uuid4().hex[:8]}{ext}"
     destino = upload_folder / nuevo_nombre
 
     with open(destino, "wb") as buffer:
-        shutil.copyfileobj(imagen.file, buffer)
+        buffer.write(content)
 
     url_relativa = f"/static/uploads/productos/{nuevo_nombre}"
     id_img = EcommerceRepository.guardar_imagen(id_producto, url_relativa, es_portada=es_portada)

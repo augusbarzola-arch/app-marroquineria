@@ -2,6 +2,15 @@
  * pos.js - Lógica del Punto de Venta (POS) en tiempo real
  */
 
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 let cart = []; // Array de ítems: { id_variante, id_producto, nombre_producto, nombre_color, nombre_tamano, precio_lista, stock_disponible, cantidad }
 let mediosPago = [];
 let selectedMedioPagoId = null;

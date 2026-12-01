@@ -130,6 +130,44 @@
                 <i class="bi bi-check-circle-fill me-2"></i>
                 <strong>¡Pago recibido vía Mercado Pago!</strong> Tu compra fue acreditada y ya está en preparación para envío inmediato.
             </div>
+            {% elif mp_payment_link or pedido.mp_preference_id == 'link-mp-manual' %}
+            <div class="mt-4 p-4 rounded-3 border border-primary bg-primary-subtle bg-opacity-10">
+                <h5 class="fw-bold text-primary mb-2"><i class="bi bi-credit-card-2-front me-2"></i>Pagar con Link de Mercado Pago</h5>
+                <p class="small text-secondary mb-3">
+                    Ingresá al botón oficial de Mercado Pago, aboná el monto exacto de <strong>${{ "{:,.2f}".format(pedido.total) }}</strong> y luego envianos el comprobante para confirmar tu pedido:
+                </p>
+                {% if mp_payment_link %}
+                <div class="d-grid gap-2 mb-3">
+                    <a href="{{ mp_payment_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg rounded-pill fw-bold shadow-sm py-3" style="background-color: #009ee3; border-color: #009ee3;">
+                        <i class="bi bi-box-arrow-up-right me-2"></i>Ir a pagar ${{ "{:,.2f}".format(pedido.total) }} en Mercado Pago
+                    </a>
+                </div>
+                {% endif %}
+                {% if whatsapp_url %}
+                <div class="d-grid gap-2 mb-3">
+                    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success rounded-pill fw-bold py-2">
+                        <i class="bi bi-whatsapp me-2"></i>Enviar comprobante por WhatsApp
+                    </a>
+                </div>
+                {% endif %}
+                <div class="p-3 bg-white rounded-3 border">
+                    <h6 class="fw-bold text-dark mb-1 small"><i class="bi bi-cloud-arrow-up me-1"></i>O adjuntá el comprobante aquí:</h6>
+                    {% if pedido.comprobante_url %}
+                    <div class="alert alert-info py-2 px-3 small mb-2">
+                        <i class="bi bi-file-earmark-check-fill me-1"></i> ¡Comprobante cargado! Estamos verificando el pago.
+                    </div>
+                    {% endif %}
+                    <form id="form-upload-comprobante" enctype="multipart/form-data" class="d-flex flex-column gap-2">
+                        <div class="input-group">
+                            <input type="file" id="comprobante-file" class="form-control form-control-sm" accept="image/*,.pdf" required>
+                            <button class="btn btn-dark btn-sm" type="submit" id="btn-subir-comp">
+                                <i class="bi bi-upload me-1"></i> Subir
+                            </button>
+                        </div>
+                        <div id="upload-status" class="small mt-1 d-none"></div>
+                    </form>
+                </div>
+            </div>
             {% else %}
             <div class="alert alert-warning mt-4 p-3 rounded-3">
                 <i class="bi bi-clock-history me-2"></i>

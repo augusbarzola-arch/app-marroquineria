@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request, HTTPException, Query, status, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config import settings
+from app.security import read_validated_upload
 from app.templating import templates
 from app.query_params import OptionalIntQuery, OptionalStrQuery
 from app.database import (
@@ -219,24 +220,15 @@ def api_scraper_proveedor(url: str = Query(..., min_length=5)):
 
 @router.post("/api/admin/subir-imagen-local")
 async def api_subir_imagen_local(file: UploadFile = File(...)):
-    """Permite subir una imagen local y guardarla en app/static/uploads/productos/."""
-    try:
-        ext = Path(file.filename).suffix.lower()
-        if ext not in [".jpg", ".jpeg", ".png", ".webp"]:
-            raise HTTPException(status_code=400, detail="Formato no soportado. Debe ser JPG, PNG o WEBP.")
-
-        filename = f"prod_{uuid.uuid4().hex[:10]}{ext}"
-        dest_dir = settings.upload_path / "productos"
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest_file = dest_dir / filename
-
-        with open(dest_file, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        return {"success": True, "url": f"/static/uploads/productos/{filename}"}
-    except Exception as e:
-        logger.error("Error subiendo imagen de producto: %s", e)
-        raise HTTPException(status_code=400, detail=f"No se pudo guardar la imagen: {e}")
+    """Permite subir una imagen local validando firma binaria real y tamaño máximo."""
+    content, ext = await read_validated_upload(file, allow_pdf=False)
+    filename = f"prod_{uuid.uuid4().hex[:10]}{ext}"
+    dest_dir = settings.upload_path / "productos"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest_file = dest_dir / filename
+    with open(dest_file, "wb") as buffer:
+        buffer.write(content)
+    return {"success": True, "url": f"/static/uploads/productos/{filename}"}
 
 
 @router.get("/api/admin/verificar-sku")

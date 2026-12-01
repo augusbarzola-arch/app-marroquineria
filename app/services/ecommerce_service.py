@@ -1,4 +1,7 @@
 import os
+import hmac
+import hashlib
+import secrets
 import uuid
 import logging
 from datetime import datetime, timedelta
@@ -134,10 +137,10 @@ class EcommerceService:
             costo_envio = EcommerceService.calcular_costo_envio(subtotal_acumulado, datos.zona_envio)
             total_final = subtotal_acumulado + costo_envio
 
-            # 3. Código único de seguimiento y expiración en 24 horas
+            # 3. Código único de seguimiento de alta entropía y expiración en 24 horas
             ahora = datetime.now()
             fecha_str = ahora.strftime("%y%m%d")
-            random_suf = uuid.uuid4().hex[:4].upper()
+            random_suf = secrets.token_hex(6).upper()
             codigo_seguimiento = f"WEB-{fecha_str}-{random_suf}"
             expiracion = ahora + timedelta(hours=24)
 
@@ -261,43 +264,50 @@ class EcommerceService:
 
             total_final = subtotal_acumulado + costo_envio
 
-            # Código de seguimiento
+            # Código de seguimiento de alta entropía
             ahora = datetime.now()
             fecha_str = ahora.strftime("%y%m%d")
-            codigo_seguimiento = f"WEB-{fecha_str}-{uuid.uuid4().hex[:4].upper()}"
+            codigo_seguimiento = f"WEB-{fecha_str}-{secrets.token_hex(6).upper()}"
 
-            # Crear preferencia en Mercado Pago
-            preference_data = {
-                "items": items_mp,
-                "payer": {
-                    "name": datos.nombre_cliente,
-                    "email": datos.email_cliente,
-                    "phone": {"number": datos.telefono_cliente},
-                    "address": {"street_name": datos.direccion_envio}
-                },
-                "back_urls": {
-                    "success": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=success",
-                    "failure": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=failure",
-                    "pending": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=pending"
-                },
-                "auto_return": "approved",
-                "external_reference": codigo_seguimiento,
-                "statement_descriptor": "MARROQUINERIA PARANA",
-                "notification_url": f"{settings.BASE_URL}/api/tienda/webhook/mercadopago"
-            }
-
-            try:
-                preference_response = sdk.preference().create(preference_data)
-                preference = preference_response["response"]
-                mp_pref_id = preference.get("id")
-                init_point = preference.get("init_point")
-                sandbox_init_point = preference.get("sandbox_init_point")
-            except Exception as e:
-                logger.error("Error al generar preferencia en Mercado Pago: %s", e)
-                # Fallback para pruebas sin token real
-                mp_pref_id = f"mock-pref-{uuid.uuid4().hex[:8]}"
-                init_point = f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=mock_mp"
+            # Crear preferencia en Mercado Pago (o usar Link de Pago si no hay token Checkout Pro real)
+            token_es_dummy = (not settings.MP_ACCESS_TOKEN) or settings.MP_ACCESS_TOKEN.startswith("TEST-00000000")
+            if token_es_dummy:
+                mp_pref_id = "link-mp-manual"
+                init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link"
                 sandbox_init_point = init_point
+            else:
+                preference_data = {
+                    "items": items_mp,
+                    "payer": {
+                        "name": datos.nombre_cliente,
+                        "email": datos.email_cliente,
+                        "phone": {"number": datos.telefono_cliente},
+                        "address": {"street_name": datos.direccion_envio}
+                    },
+                    "back_urls": {
+                        "success": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=success",
+                        "failure": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=failure",
+                        "pending": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=pending"
+                    },
+                    "auto_return": "approved",
+                    "external_reference": codigo_seguimiento,
+                    "statement_descriptor": "C&F MULTITIENDA",
+                    "notification_url": f"{settings.BASE_URL}/api/tienda/webhook/mercadopago"
+                }
+
+                try:
+                    preference_response = sdk.preference().create(preference_data)
+                    preference = preference_response.get("response", {})
+                    mp_pref_id = preference.get("id")
+                    init_point = preference.get("init_point")
+                    sandbox_init_point = preference.get("sandbox_init_point")
+                    if not init_point:
+                        raise ValueError("Mercado Pago no devolvió init_point válido")
+                except Exception as e:
+                    logger.error("Error al generar preferencia en Mercado Pago: %s", e)
+                    mp_pref_id = "link-mp-manual"
+                    init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link"
+                    sandbox_init_point = init_point
 
             # Guardar pedido
             cur.execute("""
@@ -360,17 +370,44 @@ class EcommerceService:
         if not payment_id:
             return {"status": "no_payment_id"}
 
-        # 2. Consultar el pago en Mercado Pago
+        # 1b. Rechazar webhooks si no hay token real de MP y validar firma si MP_WEBHOOK_SECRET está configurado
+        if (not settings.MP_ACCESS_TOKEN) or settings.MP_ACCESS_TOKEN.startswith("TEST-00000000"):
+            logger.warning("Webhook MP rechazado: no hay MP_ACCESS_TOKEN real configurado.")
+            return {"status": "unconfigured_mp_token"}
+
+        if settings.MP_WEBHOOK_SECRET:
+            # Validación HMAC básica sobre x-signature (ts=...,v1=...)
+            if not x_signature:
+                logger.warning("Webhook MP rechazado por falta de encabezado x-signature.")
+                return {"status": "missing_signature"}
+            sig_parts = dict(part.split("=", 1) for part in x_signature.split(",") if "=" in part)
+            v1 = sig_parts.get("v1", "")
+            ts = sig_parts.get("ts", "")
+            manifest = f"id:{payment_id};ts:{ts};"
+            expected = hmac.new(
+                settings.MP_WEBHOOK_SECRET.encode("utf-8"),
+                manifest.encode("utf-8"),
+                hashlib.sha256
+            ).hexdigest()
+            if not v1 or not hmac.compare_digest(v1, expected):
+                logger.warning("Webhook MP rechazado: firma x-signature inválida para pago %s.", payment_id)
+                return {"status": "invalid_signature"}
+
+        # 2. Consultar el pago real en la API oficial de Mercado Pago (sin fallback auto-aprobado)
         sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
         try:
             payment_info = sdk.payment().get(str(payment_id))
+            if payment_info.get("status") not in (200, 201):
+                logger.warning("Respuesta inválida de MP SDK para pago %s: %s", payment_id, payment_info.get("status"))
+                return {"status": "verification_failed"}
             payment_data = payment_info.get("response", {})
         except Exception as e:
-            logger.warning("No se pudo consultar el pago %s en Mercado Pago SDK (%s). Usando mock si aplica.", payment_id, e)
-            payment_data = {"status": "approved", "external_reference": payload.get("external_reference")}
+            logger.error("Error verificando pago %s en Mercado Pago SDK: %s", payment_id, e)
+            return {"status": "verification_failed"}
 
         payment_status = payment_data.get("status")
-        external_reference = payment_data.get("external_reference") or payload.get("external_reference")
+        external_reference = payment_data.get("external_reference")
+        paid_amount = Decimal(str(payment_data.get("transaction_amount") or "0"))
 
         if not external_reference:
             logger.warning("Pago %s sin external_reference asociada.", payment_id)
@@ -398,6 +435,13 @@ class EcommerceService:
                 return {"status": "order_not_found"}
 
             id_pedido, estado, subtotal, total, cliente_nom, cliente_email = pedido
+
+            if paid_amount + Decimal("0.50") < Decimal(str(total)):
+                logger.critical(
+                    "Intento de pago con monto inferior al total en pedido %s: pagado=%s, esperado=%s",
+                    external_reference, paid_amount, total
+                )
+                return {"status": "amount_mismatch"}
 
             if estado == "PAGADO":
                 logger.info("El pedido %s ya se encuentra pagado.", external_reference)
