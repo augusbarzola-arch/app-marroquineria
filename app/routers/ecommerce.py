@@ -1,11 +1,13 @@
 import os
+import csv
+import io
 import shutil
 import uuid
 import urllib.parse
 from typing import Optional
 from pathlib import Path
 from fastapi import APIRouter, Request, HTTPException, Query, status, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from app.config import settings
 from app.social_config import build_whatsapp_url
@@ -164,6 +166,103 @@ def tienda_envios(request: Request):
             "request": request,
             "envio_gratis_minimo": settings.ENVIO_GRATIS_MINIMO,
         }
+    )
+
+
+def _resolve_public_base_url(request: Request) -> str:
+    """Resuelve la URL pública HTTPS de la tienda para feeds de Meta."""
+    cfg_url = (settings.BASE_URL or "").strip().rstrip("/")
+    if cfg_url and "127.0.0.1" not in cfg_url and "localhost" not in cfg_url:
+        return cfg_url
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme or "https").split(",")[0].strip()
+    host = request.headers.get("host", request.url.netloc)
+    if host.endswith(".onrender.com"):
+        proto = "https"
+    return f"{proto}://{host}".rstrip("/")
+
+
+def _map_google_product_category(nombre_categoria: str) -> str:
+    cat = (nombre_categoria or "").lower()
+    if "billetera" in cat:
+        return "Apparel & Accessories > Handbag & Wallet Accessories > Wallets & Money Clips"
+    if "mochila" in cat:
+        return "Luggage & Bags > Backpacks"
+    if "valija" in cat or "viaje" in cat:
+        return "Luggage & Bags > Suitcases"
+    if "cartera" in cat or "bolso" in cat:
+        return "Apparel & Accessories > Handbags, Wallets & Cases > Handbags"
+    if "riñonera" in cat or "portafolio" in cat:
+        return "Luggage & Bags > Waist Packs"
+    if "electrónica" in cat or "electronica" in cat or "accesorio" in cat:
+        return "Apparel & Accessories > Handbag & Wallet Accessories"
+    return "Luggage & Bags"
+
+
+@router.get("/api/tienda/catalogo.csv", include_in_schema=True)
+@router.get("/tienda/catalogo.csv", include_in_schema=False)
+def api_catalogo_meta_csv(request: Request):
+    """
+    Feed dinámico en formato CSV compatible con Meta Commerce Manager (Facebook / Instagram Shopping).
+    Refleja automáticamente cualquier alta, edición o cambio de stock en Supabase.
+    """
+    base_url = _resolve_public_base_url(request)
+    productos = EcommerceRepository.get_productos_tienda(limit=5000, offset=0)
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "id",
+        "title",
+        "description",
+        "availability",
+        "condition",
+        "price",
+        "link",
+        "image_link",
+        "brand",
+        "google_product_category",
+    ])
+
+    for p in productos:
+        precios = EcommerceService.calcular_precios(p["precio_base"])
+        prod_id = (p.get("sku") or f"PROD-{p['id_producto']}").strip()
+        title = (p.get("nombre_producto") or "").strip()
+        desc = (p.get("descripcion") or "").strip()
+        if not desc:
+            desc = f"{title} - {p['nombre_categoria']} ({p['nombre_material']}) disponible en C&F Multitienda, Paraná."
+
+        availability = "in stock" if (p.get("stock_total") or 0) > 0 else "out of stock"
+        price_str = f"{precios['precio_lista_web']:.2f} ARS"
+        link = f"{base_url}/tienda/producto/{p['id_producto']}"
+
+        img = (p.get("imagen_portada") or "").strip()
+        if img.startswith("http://"):
+            img = "https://" + img[7:]
+        elif img.startswith("/"):
+            img = f"{base_url}{img}"
+        elif not img:
+            img = f"{base_url}/static/img/logo.jpg"
+
+        writer.writerow([
+            prod_id,
+            title,
+            desc[:5000],
+            availability,
+            "new",
+            price_str,
+            link,
+            img,
+            "C&F Multitienda",
+            _map_google_product_category(p.get("nombre_categoria", "")),
+        ])
+
+    return Response(
+        content=output.getvalue().encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache, must-revalidate",
+            "Content-Disposition": 'inline; filename="catalogo_cyf_multitienda.csv"',
+        },
     )
 
 

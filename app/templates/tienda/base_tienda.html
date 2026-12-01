@@ -309,7 +309,8 @@
             }
         }
     </style>
-    {% if store_cfg.meta_pixel_id and not store_cfg.debug %}
+    {% set req_host = (request.url.hostname or '') | lower if request is defined and request.url else '' %}
+    {% if store_cfg.meta_pixel_id and req_host not in ('localhost', '127.0.0.1', '0.0.0.0') %}
     <!-- Meta Pixel Code (desactivado automáticamente en localhost / desarrollo) -->
     <script>
         (function() {
