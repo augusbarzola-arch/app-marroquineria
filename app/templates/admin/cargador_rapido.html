@@ -77,9 +77,10 @@
                                 <label class="form-label fw-semibold">Código / SKU <small class="text-muted">(Proveedor o 8 dígitos)</small></label>
                                 <div class="input-group">
                                     <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
-                                    <input type="text" id="prod-sku" class="form-control" placeholder="Ej: 51027026">
+                                    <input type="text" id="prod-sku" class="form-control" placeholder="Ej: 51027026" onblur="verificarSkuDuplicado()" oninput="limpiarAlertaSku()">
                                 </div>
-                                <div class="form-text">Usado para el escáner de código de barras.</div>
+                                <div id="sku-duplicate-alert" class="text-danger small fw-semibold mt-1 d-none"></div>
+                                <div class="form-text">Usado para el escáner de código de barras (no admite duplicados).</div>
                             </div>
 
                             <div class="col-md-6">
@@ -130,9 +131,8 @@
                             <div class="col-md-4">
                                 <label class="form-label fw-semibold">Margen Ganancia</label>
                                 <div class="btn-group w-100" role="group">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(50)">+50%</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(70)">+70%</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="aplicarMargen(100)">+100%</button>
+                                    <button type="button" id="btn-margen-100" class="btn btn-primary btn-sm fw-semibold" onclick="aplicarMargen(100)">+100%</button>
+                                    <button type="button" id="btn-margen-140" class="btn btn-outline-secondary btn-sm fw-semibold" onclick="aplicarMargen(140)">+140%</button>
                                 </div>
                             </div>
 
@@ -276,6 +276,9 @@
     const COLORES = {{ colores | tojson }};
     const TAMANOS = {{ tamanos | tojson }};
     let imagenesCargadas = [];
+    let margenActivo = 100;
+    let productoPublicado = false;
+    let skuDuplicado = false;
 
     // Inicializar variantes con 1 fila por defecto
     document.addEventListener("DOMContentLoaded", function() {
@@ -290,6 +293,36 @@
             }
         });
     });
+
+    function limpiarAlertaSku() {
+        skuDuplicado = false;
+        const el = document.getElementById("sku-duplicate-alert");
+        if (el) el.classList.add("d-none");
+    }
+
+    async function verificarSkuDuplicado() {
+        const sku = document.getElementById("prod-sku").value.trim();
+        const alertEl = document.getElementById("sku-duplicate-alert");
+        if (!sku) {
+            limpiarAlertaSku();
+            return false;
+        }
+        try {
+            const resp = await fetch(`/api/admin/verificar-sku?sku=${encodeURIComponent(sku)}`);
+            const res = await resp.json();
+            if (res.exists) {
+                skuDuplicado = true;
+                alertEl.innerHTML = `<i class="bi bi-exclamation-octagon-fill me-1"></i> ¡Atención! El SKU <code>${res.sku}</code> ya existe en "${res.nombre_producto}" (#${res.id_producto}).`;
+                alertEl.classList.remove("d-none");
+                return true;
+            } else {
+                limpiarAlertaSku();
+                return false;
+            }
+        } catch (_) {
+            return false;
+        }
+    }
 
     // 1. Scraping del Proveedor
     async function ejecutarScraping() {
@@ -330,7 +363,7 @@
 
             if (data.precio_costo && data.precio_costo > 0) {
                 document.getElementById("prod-costo").value = data.precio_costo;
-                aplicarMargen(70); // 70% de ganancia por defecto
+                aplicarMargen(margenActivo); // 100% o 140% según botón activo
             }
 
             // Fotos
@@ -339,7 +372,12 @@
                 actualizarGaleria();
             }
 
-            mostrarAlertaScrape(`¡Datos extraídos con éxito! (${data.imagenes ? data.imagenes.length : 0} fotos)`, "success");
+            const yaExiste = data.sku ? await verificarSkuDuplicado() : false;
+            if (yaExiste) {
+                mostrarAlertaScrape(`⚠️ Datos extraídos, pero este código/SKU ya está cargado en tu catálogo.`, "warning");
+            } else {
+                mostrarAlertaScrape(`¡Datos extraídos con éxito! (${data.imagenes ? data.imagenes.length : 0} fotos)`, "success");
+            }
         } catch (err) {
             mostrarAlertaScrape(err.message, "danger");
         } finally {
@@ -362,8 +400,8 @@
         const costo = parseFloat(document.getElementById("prod-costo").value) || 0;
         let lista = parseFloat(document.getElementById("prod-lista").value) || 0;
 
-        if (origen === "costo" && costo > 0 && lista === 0) {
-            lista = Math.round(costo * 1.7);
+        if (origen === "costo" && costo > 0) {
+            lista = Math.round(costo * (1 + (margenActivo / 100)));
             document.getElementById("prod-lista").value = lista;
         }
 
@@ -380,6 +418,14 @@
     }
 
     function aplicarMargen(porcentaje) {
+        margenActivo = porcentaje;
+        const btn100 = document.getElementById("btn-margen-100");
+        const btn140 = document.getElementById("btn-margen-140");
+        if (btn100 && btn140) {
+            btn100.className = porcentaje === 100 ? "btn btn-primary btn-sm fw-semibold" : "btn btn-outline-secondary btn-sm fw-semibold";
+            btn140.className = porcentaje === 140 ? "btn btn-primary btn-sm fw-semibold" : "btn btn-outline-secondary btn-sm fw-semibold";
+        }
+
         const costo = parseFloat(document.getElementById("prod-costo").value) || 0;
         if (costo > 0) {
             const nuevoPrecio = Math.round(costo * (1 + (porcentaje / 100)));
@@ -520,6 +566,11 @@
 
     // 5. Guardar Producto Completo
     async function guardarProducto() {
+        if (productoPublicado) {
+            alert("Este artículo ya fue publicado. Presiona 'Cargar otro artículo' para cargar uno nuevo.");
+            return;
+        }
+
         const btn = document.getElementById("btn-guardar");
         const spinner = document.getElementById("spinner-guardar");
         const icon = document.getElementById("icon-guardar");
@@ -535,6 +586,12 @@
 
         if (!nombre || isNaN(categoria) || isNaN(material) || costo < 0 || lista <= 0) {
             alert("Por favor completa los campos obligatorios: Nombre, Categoría, Material, Costo y Precio de Lista.");
+            return;
+        }
+
+        if (sku && await verificarSkuDuplicado()) {
+            alert(`El código/SKU "${sku}" ya está registrado en otro producto. No se permiten SKUs duplicados.`);
+            document.getElementById("prod-sku").focus();
             return;
         }
 
@@ -583,15 +640,19 @@
                 throw new Error(res.detail || "No se pudo guardar el producto.");
             }
 
-            // Éxito: Abrir modal
-            document.getElementById("modal-msg-exito").innerText = `El producto "${nombre}" (SKU: ${res.id_producto}) fue guardado con éxito.`;
+            // Éxito: bloquear botón para evitar doble envío accidental hasta reiniciar
+            productoPublicado = true;
+            spinner.classList.add("d-none");
+            icon.classList.remove("d-none");
+            text.innerText = "¡Producto Publicado!";
+
+            document.getElementById("modal-msg-exito").innerText = `El producto "${nombre}" (ID #${res.id_producto}) fue guardado con éxito.`;
             document.getElementById("modal-link-tienda").href = `/tienda/producto/${res.id_producto}`;
             const modal = new bootstrap.Modal(document.getElementById("modalExito"));
             modal.show();
 
         } catch (err) {
             alert("Error al publicar producto: " + err.message);
-        } finally {
             btn.disabled = false;
             spinner.classList.add("d-none");
             icon.classList.remove("d-none");
@@ -602,6 +663,11 @@
     function reiniciarFormulario() {
         const modal = bootstrap.Modal.getInstance(document.getElementById("modalExito"));
         if (modal) modal.hide();
+        productoPublicado = false;
+        limpiarAlertaSku();
+        const btn = document.getElementById("btn-guardar");
+        btn.disabled = false;
+        document.getElementById("text-guardar").innerText = "Publicar en Tienda y POS";
         document.getElementById("form-cargador-rapido").reset();
         document.getElementById("input-supplier-url").value = "";
         document.getElementById("scrape-alert").classList.add("d-none");

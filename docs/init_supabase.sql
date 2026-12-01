@@ -60,6 +60,7 @@ CREATE TABLE producto (
     id_categoria INT NOT NULL REFERENCES categoria(id_categoria),
     id_material INT NOT NULL REFERENCES material(id_material)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_producto_sku ON producto (LOWER(TRIM(sku))) WHERE sku IS NOT NULL AND LENGTH(TRIM(sku)) > 0;
 
 -- 6. VARIANTE_PRODUCTO
 CREATE TABLE variante_producto (

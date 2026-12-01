@@ -239,6 +239,20 @@ async def api_subir_imagen_local(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=f"No se pudo guardar la imagen: {e}")
 
 
+@router.get("/api/admin/verificar-sku")
+def api_verificar_sku(sku: str = Query(..., min_length=1)):
+    """Verifica si un SKU ya existe para prevenir duplicados antes de guardar."""
+    existing = ProductoRepository.find_by_sku(sku)
+    if existing:
+        return {
+            "exists": True,
+            "id_producto": existing["id_producto"],
+            "nombre_producto": existing["nombre_producto"],
+            "sku": existing["sku"]
+        }
+    return {"exists": False}
+
+
 @router.post("/api/admin/cargador-rapido")
 def api_guardar_cargador_rapido(datos: ProductoCargaRapida):
     """Crea el producto, sus variantes y sus imágenes en la base de datos."""
@@ -296,6 +310,8 @@ def api_guardar_cargador_rapido(datos: ProductoCargaRapida):
             "id_producto": id_producto,
             "message": f"Producto '{datos.nombre_producto}' publicado exitosamente."
         }
+    except UniqueConstraintError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
     except Exception as e:
         logger.exception("Error al guardar producto rápido: %s", e)
         raise HTTPException(status_code=400, detail=str(e))

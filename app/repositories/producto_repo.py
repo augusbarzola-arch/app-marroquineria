@@ -152,6 +152,22 @@ class ProductoRepository:
             return [dict(row) for row in cur.fetchall()]
 
     @staticmethod
+    def find_by_sku(sku: str, exclude_id: Optional[int] = None) -> Optional[dict]:
+        """Busca un producto por SKU (insensible a mayúsculas y espacios)."""
+        if not sku or not sku.strip():
+            return None
+        query = "SELECT id_producto, sku, nombre_producto FROM producto WHERE LOWER(TRIM(sku)) = LOWER(TRIM(%s))"
+        params: list = [sku.strip()]
+        if exclude_id is not None:
+            query += " AND id_producto <> %s"
+            params.append(exclude_id)
+        query += " LIMIT 1"
+        with get_db_cursor() as cur:
+            cur.execute(query, tuple(params))
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+    @staticmethod
     def create(
         nombre_producto: str,
         descripcion: Optional[str],
@@ -163,6 +179,13 @@ class ProductoRepository:
     ) -> int:
         """Inserta un nuevo producto y retorna el ID autogenerado. Si sku no se provee, autogenera PROD-###."""
         clean_sku = sku.strip() if (sku and sku.strip()) else None
+        if clean_sku:
+            existing = ProductoRepository.find_by_sku(clean_sku)
+            if existing:
+                raise UniqueConstraintError(
+                    f"El código/SKU '{clean_sku}' ya está registrado en el producto '{existing['nombre_producto']}' (#{existing['id_producto']})."
+                )
+
         query = """
             INSERT INTO producto (
                 sku,
@@ -213,6 +236,12 @@ class ProductoRepository:
     ) -> bool:
         """Actualiza un producto existente."""
         clean_sku = sku.strip() if (sku and sku.strip()) else f"PROD-{id_producto:03d}"
+        existing = ProductoRepository.find_by_sku(clean_sku, exclude_id=id_producto)
+        if existing:
+            raise UniqueConstraintError(
+                f"El código/SKU '{clean_sku}' ya está registrado en el producto '{existing['nombre_producto']}' (#{existing['id_producto']})."
+            )
+
         query = """
             UPDATE producto
             SET sku = %s,
@@ -248,7 +277,7 @@ class ProductoRepository:
 
     @staticmethod
     def count_references(id_producto: int) -> int:
-        """Cuenta si alguna de las variantes del producto posee operaciones en ventas, compras o devoluciones."""
+        """Cuenta si alguna de las variantes del producto posee operaciones en ventas, compras, pedidos web o devoluciones."""
         query = """
             SELECT (
                 (SELECT COUNT(*) FROM detalle_venta dv 
@@ -257,13 +286,17 @@ class ProductoRepository:
                 (SELECT COUNT(*) FROM detalle_compra dc 
                  JOIN variante_producto vp ON dc.id_variante = vp.id_variante 
                  WHERE vp.id_producto = %s) +
+                (SELECT COUNT(*) FROM detalle_pedido_web dpw
+                 JOIN variante_producto vp ON dpw.id_variante = vp.id_variante
+                 WHERE vp.id_producto = %s) +
                 (SELECT COUNT(*) FROM devolucion d 
-                 JOIN variante_producto vp ON (d.id_variante_devuelta = vp.id_variante OR d.id_variante_nueva = vp.id_variante)
+                 LEFT JOIN detalle_venta dv ON d.id_venta = dv.id_venta AND d.renglon_venta = dv.renglon_venta
+                 JOIN variante_producto vp ON (dv.id_variante = vp.id_variante OR d.id_variante_nueva = vp.id_variante)
                  WHERE vp.id_producto = %s)
             ) AS total
         """
         with get_db_cursor() as cur:
-            cur.execute(query, (id_producto, id_producto, id_producto))
+            cur.execute(query, (id_producto, id_producto, id_producto, id_producto))
             row = cur.fetchone()
             return row["total"] if row else 0
 

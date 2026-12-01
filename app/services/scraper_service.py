@@ -70,41 +70,58 @@ class ScraperService:
                 sku = match_num.group(1)
 
         # 3. DESCRIPCIÓN
-        descripcion = ""
+        raw_og_desc = ""
         og_desc = soup.find("meta", property="og:description")
         if og_desc and og_desc.get("content"):
-            descripcion = og_desc["content"].strip()
+            raw_og_desc = og_desc["content"].strip()
         elif soup.find("meta", attrs={"name": "description"}):
-            descripcion = soup.find("meta", attrs={"name": "description"})["content"].strip()
+            raw_og_desc = soup.find("meta", attrs={"name": "description"})["content"].strip()
 
-        # Si la descripción empieza con "Comprá online... por $X", dejar una versión más limpia
+        descripcion = raw_og_desc
+        # Si la descripción empieza con "Comprá online... por $X", intentar buscar el bloque real del producto (sin agarrar tarjetas relacionadas)
         if descripcion.startswith("Comprá online ") or descripcion.startswith("Compra online "):
-            # Intentar buscar texto en contenedor de descripción si existe
-            desc_div = soup.find(class_=re.compile(r'(product-description|descripcion|product__description|description)', re.I))
+            desc_div = soup.find(attrs={"data-store": re.compile(r'product-description', re.I)}) or soup.find(id=re.compile(r'(product[-_]?description|tab-description)', re.I))
             if desc_div:
                 texto_limpio = desc_div.get_text(separator=" ", strip=True)
                 if len(texto_limpio) > 10:
                     descripcion = texto_limpio[:500]
+            else:
+                descripcion = ""
 
         # 4. PRECIO DE COSTO (detectar del proveedor si está publicado)
-        precio_costo = 0.0
-        # A. Meta product:price:amount
-        meta_price = soup.find("meta", property="product:price:amount")
-        if meta_price and meta_price.get("content"):
+        def _parse_precio_ar(raw_val: str) -> float:
+            if not raw_val:
+                return 0.0
+            s = raw_val.strip().replace("$", "").strip()
+            # Formato argentino con coma decimal (ej: 21.900,50)
+            if "," in s:
+                s = s.replace(".", "").replace(",", ".")
+            else:
+                # Si tiene punto seguido de exactamente 3 dígitos al final (ej: 21.900), es separador de miles
+                if re.fullmatch(r'\d{1,3}(?:\.\d{3})+', s):
+                    s = s.replace(".", "")
             try:
-                precio_costo = float(meta_price["content"].replace(",", "."))
+                return float(s)
             except ValueError:
-                pass
+                return 0.0
 
-        # B. Regex de precio en descripción o HTML (ej: $2.700 o $ 15.000,00)
-        if precio_costo == 0.0 and descripcion:
-            match_p = re.search(r'\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{2})?|\d+)', descripcion)
+        precio_costo = 0.0
+        # A. Meta product:price:amount o og:price:amount
+        for meta_prop in ["product:price:amount", "og:price:amount"]:
+            meta_price = soup.find("meta", property=meta_prop)
+            if meta_price and meta_price.get("content"):
+                val = _parse_precio_ar(meta_price["content"])
+                if val > 0:
+                    precio_costo = val
+                    break
+
+        # B. Regex de precio en og:description original (ej: "por $21.900" o "$ 15.000,00")
+        if precio_costo == 0.0 and raw_og_desc:
+            match_p = re.search(r'\$\s*([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{1,2})?|\d+(?:[.,]\d{1,2})?)', raw_og_desc)
             if match_p:
-                p_str = match_p.group(1).replace(".", "").replace(",", ".")
-                try:
-                    precio_costo = float(p_str)
-                except ValueError:
-                    pass
+                val = _parse_precio_ar(match_p.group(1))
+                if val > 0:
+                    precio_costo = val
 
         # 5. IMÁGENES
         imagenes = []

@@ -192,9 +192,16 @@ function deleteProducto(id, nombre) {
         async () => {
             try {
                 const res = await fetch(`/productos/${id}`, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json' }
                 });
-                const result = await res.json();
+                const rawText = await res.text();
+                let result = {};
+                try {
+                    result = rawText ? JSON.parse(rawText) : {};
+                } catch (_) {
+                    throw new Error(res.ok ? 'Respuesta inesperada del servidor.' : `Error del servidor (${res.status}).`);
+                }
                 if (!res.ok) throw new Error(result.detail || 'No se pudo eliminar el producto.');
 
                 window.location.href = '/productos?msg=' + encodeURIComponent('Producto eliminado exitosamente.') + '&msg_type=success';

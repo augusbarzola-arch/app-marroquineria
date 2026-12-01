@@ -90,9 +90,23 @@ def health_check():
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """Manejo de errores para mostrar detalles técnicos en caso de fallo."""
+    """Manejo de errores para devolver JSON a peticiones API/AJAX y HTML en vistas."""
     import traceback
     logger.exception("Error procesando solicitud en %s: %s", request.url.path, exc)
+
+    accept_header = request.headers.get("accept", "").lower()
+    wants_json = (
+        request.url.path.startswith("/api/")
+        or request.method in ("DELETE", "PUT", "PATCH", "POST")
+        or "application/json" in accept_header
+    )
+    if wants_json:
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            status_code=500,
+            content={"detail": f"Error interno del servidor: {str(exc)}"}
+        )
+
     from fastapi.responses import HTMLResponse
     tb = traceback.format_exc()
     return HTMLResponse(

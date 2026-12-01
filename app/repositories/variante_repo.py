@@ -223,16 +223,19 @@ class VarianteRepository:
 
     @staticmethod
     def count_references(id_variante: int) -> int:
-        """Cuenta el uso de esta variante en detalles de ventas, compras o devoluciones."""
+        """Cuenta el uso de esta variante en detalles de ventas, compras, pedidos web o devoluciones."""
         query = """
             SELECT (
                 (SELECT COUNT(*) FROM detalle_venta WHERE id_variante = %s) +
                 (SELECT COUNT(*) FROM detalle_compra WHERE id_variante = %s) +
-                (SELECT COUNT(*) FROM devolucion WHERE id_variante_devuelta = %s OR id_variante_nueva = %s)
+                (SELECT COUNT(*) FROM detalle_pedido_web WHERE id_variante = %s) +
+                (SELECT COUNT(*) FROM devolucion d
+                 LEFT JOIN detalle_venta dv ON d.id_venta = dv.id_venta AND d.renglon_venta = dv.renglon_venta
+                 WHERE dv.id_variante = %s OR d.id_variante_nueva = %s)
             ) AS total
         """
         with get_db_cursor() as cur:
-            cur.execute(query, (id_variante, id_variante, id_variante, id_variante))
+            cur.execute(query, (id_variante, id_variante, id_variante, id_variante, id_variante))
             row = cur.fetchone()
             return row["total"] if row else 0
 
