@@ -1,0 +1,22 @@
+{% macro whatsapp_button(config, product_name=None, product_url=None, hide_whatsapp=False) %}
+{% if not hide_whatsapp and config.whatsapp_numero %}
+    {% if product_name and product_url %}
+        {% set wa_msg = "Hola, me interesa " ~ product_name ~ " (" ~ product_url ~ ")" %}
+    {% elif product_name %}
+        {% set wa_msg = "Hola, me interesa " ~ product_name %}
+    {% else %}
+        {% set wa_msg = "Hola, quiero hacer una consulta sobre los productos de C&F Multitienda." %}
+    {% endif %}
+    {% set wa_href = build_whatsapp_url(wa_msg) %}
+
+<a href="{{ wa_href }}"
+   id="cf-whatsapp-float"
+   target="_blank"
+   rel="noopener noreferrer"
+   aria-label="Comprá por WhatsApp"
+   class="cf-wa-float shadow-lg">
+    <i class="bi bi-whatsapp cf-wa-icon" aria-hidden="true"></i>
+    <span class="cf-wa-text">Comprá por WhatsApp</span>
+</a>
+{% endif %}
+{% endmacro %}

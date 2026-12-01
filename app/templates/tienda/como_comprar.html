@@ -1,0 +1,51 @@
+{% extends "tienda/base_tienda.html" %}
+
+{% block title %}Cómo Comprar{% endblock %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 880px;">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="/tienda" class="text-decoration-none text-muted">Tienda</a></li>
+            <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Cómo comprar</li>
+        </ol>
+    </nav>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+        <span class="badge bg-warning text-dark align-self-start mb-2 fw-bold px-3 py-2">Guía Rápida</span>
+        <h1 class="h2 mb-3">¿Cómo comprar en C&amp;F Multitienda?</h1>
+        <p class="text-secondary mb-4">Comprá online en minutos con stock real en nuestro local de Paraná, Entre Ríos.</p>
+
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 bg-light">
+                    <div class="fw-bold mb-1"><span class="badge bg-dark text-warning me-2">1</span> Elegí tus productos</div>
+                    <p class="small text-secondary mb-0">Explorá el catálogo, seleccioná color/talle disponible y sumá al carrito.</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 bg-light">
+                    <div class="fw-bold mb-1"><span class="badge bg-dark text-warning me-2">2</span> Elegí envío o retiro</div>
+                    <p class="small text-secondary mb-0">Ingresá tu zona de entrega en Paraná y alrededores o elegí retiro gratis en el local.</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 bg-light">
+                    <div class="fw-bold mb-1"><span class="badge bg-dark text-warning me-2">3</span> Seleccioná el medio de pago</div>
+                    <p class="small text-secondary mb-0">Aboná con <strong>20% OFF por Transferencia Bancaria</strong> o con tarjeta/débito a través de Mercado Pago.</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 border h-100 bg-light">
+                    <div class="fw-bold mb-1"><span class="badge bg-dark text-warning me-2">4</span> Recibí tu pedido</div>
+                    <p class="small text-secondary mb-0">Si abonaste por transferencia, subí el comprobante o envialo por WhatsApp y coordinamos el envío.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-top">
+            <a href="/tienda" class="btn btn-brand rounded-pill px-4">Ir al Catálogo</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

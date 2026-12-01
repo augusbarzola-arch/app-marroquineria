@@ -2,6 +2,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi.templating import Jinja2Templates
 
 from app.config import BASE_DIR
+from app.social_config import get_store_social_config, build_whatsapp_url
 
 # Carga explícita en UTF-8 para evitar mojibake de tildes en Windows.
 _env = Environment(
@@ -11,6 +12,8 @@ _env = Environment(
     ),
     autoescape=select_autoescape(["html", "xml"]),
 )
+_env.globals["get_store_social_config"] = get_store_social_config
+_env.globals["build_whatsapp_url"] = build_whatsapp_url
 
 
 class CompatibleJinja2Templates(Jinja2Templates):

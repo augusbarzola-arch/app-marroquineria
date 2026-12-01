@@ -1,98 +1,309 @@
+{% from "tienda/components/social_links.html" import social_links %}
+{% from "tienda/components/whatsapp_button.html" import whatsapp_button %}
+{% set store_cfg = get_store_social_config() %}
 <!DOCTYPE html>
 <html lang="es" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Tienda Oficial{% endblock %} - C&F Multitienda</title>
+    <title>{% block title %}Tienda Oficial{% endblock %} - C&amp;F Multitienda</title>
     <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg">
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#0B0B0B">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <!-- Google Fonts -->
+    <!-- Google Fonts: Archivo Black (Títulos) & Inter (Textos) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         :root {
-            --brand-primary: #8b5a2b;
-            --brand-primary-hover: #6e461f;
-            --brand-accent: #2e7d32;
-            --brand-dark: #1f1d1d;
-            --font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+            --cf-black: #0B0B0B;
+            --cf-yellow: #F2B01E;
+            --cf-yellow-hover: #DDA015;
+            --cf-white: #FFFFFF;
+            --cf-surface: #F7F7F5;
+            --brand-primary: #F2B01E;
+            --brand-primary-hover: #DDA015;
+            --brand-accent: #1B7A37;
+            --brand-dark: #0B0B0B;
+            --font-display: 'Archivo Black', Impact, sans-serif;
+            --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        html, body {
+            overflow-x: clip;
         }
         body {
-            font-family: var(--font-family);
-            background-color: #f8f9fa;
-            color: #212529;
+            font-family: var(--font-body);
+            background-color: var(--cf-surface);
+            color: var(--cf-black);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
+        h1, h2, h3, h4, .font-display {
+            font-family: var(--font-display);
+            letter-spacing: 0.01em;
+        }
         .top-banner {
-            background: linear-gradient(90deg, #1f1d1d 0%, #3d2f23 100%);
-            color: #fff;
+            background-color: var(--cf-black);
+            color: var(--cf-white);
             font-size: 0.85rem;
-            padding: 8px 0;
+            padding: 8px 12px;
             text-align: center;
             font-weight: 500;
-            letter-spacing: 0.3px;
+            border-bottom: 2px solid var(--cf-yellow);
+        }
+        .top-banner strong, .top-banner i {
+            color: var(--cf-yellow);
         }
         .navbar-tienda {
-            background-color: #ffffff;
-            border-bottom: 1px solid #e9ecef;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            background-color: var(--cf-black);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+        }
+        .navbar-brand-title {
+            font-family: var(--font-display);
+            color: var(--cf-white);
+            line-height: 1.1;
+            font-size: clamp(1rem, 4.2vw, 1.25rem);
+        }
+        .navbar-brand-title span {
+            color: var(--cf-yellow);
+        }
+        .navbar-tienda .nav-link-tienda {
+            color: #E5E7EB;
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.92rem;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 10px;
+            transition: color 0.15s ease;
+        }
+        .navbar-tienda .nav-link-tienda:hover {
+            color: var(--cf-yellow);
+        }
+        .navbar-toggler-tienda {
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: var(--cf-white);
+            min-width: 44px;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: transparent;
+        }
+        .navbar-toggler-tienda:focus-visible {
+            outline: 2px solid var(--cf-yellow);
+            outline-offset: 2px;
+        }
+        .btn-cart-tienda {
+            background-color: var(--cf-yellow);
+            color: var(--cf-black);
+            border: none;
+            font-weight: 700;
+            min-height: 44px;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+        .btn-cart-tienda:hover {
+            background-color: var(--cf-yellow-hover);
+            color: var(--cf-black);
+            transform: translateY(-1px);
         }
         .btn-brand {
-            background-color: var(--brand-primary);
-            color: #fff;
-            border: none;
-            font-weight: 600;
-            transition: all 0.2s;
+            background-color: var(--cf-yellow);
+            color: var(--cf-black);
+            border: 2px solid var(--cf-black);
+            font-weight: 700;
+            min-height: 44px;
+            transition: all 0.2s ease;
         }
         .btn-brand:hover {
-            background-color: var(--brand-primary-hover);
-            color: #fff;
+            background-color: var(--cf-black);
+            color: var(--cf-yellow);
             transform: translateY(-1px);
         }
         .price-web-old {
             text-decoration: line-through;
-            color: #8c8c8c;
-            font-size: 0.95rem;
+            color: #6B7280;
+            font-size: 0.92rem;
         }
         .price-transfer {
-            color: #2e7d32;
+            color: #15803D;
             font-weight: 800;
             font-size: 1.35rem;
         }
         .badge-discount {
-            background-color: #e8f5e9;
-            color: #2e7d32;
+            background-color: #DCFCE7;
+            color: #166534;
             font-weight: 700;
-            border: 1px solid #c8e6c9;
+            border: 1px solid #BBF7D0;
             border-radius: 6px;
             padding: 3px 8px;
             font-size: 0.75rem;
         }
-        .footer-tienda {
-            margin-top: auto;
-            background-color: #1a1918;
-            color: #bbb;
-            padding: 40px 0 20px;
-            font-size: 0.9rem;
-        }
         .cart-badge {
             font-size: 0.75rem;
             position: absolute;
-            top: -6px;
-            right: -8px;
+            top: -5px;
+            right: -6px;
             border-radius: 50%;
             padding: 3px 6px;
+            background-color: var(--cf-black);
+            color: var(--cf-white);
+            border: 2px solid var(--cf-yellow);
+        }
+
+        /* Íconos de Redes Sociales (Componente SocialLinks) */
+        .social-link-btn--header {
+            color: var(--cf-white);
+            font-size: 24px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            text-decoration: none;
+            transition: color 0.15s ease, transform 0.15s ease;
+        }
+        .social-link-btn--header:hover,
+        .social-link-btn--header:focus-visible {
+            color: var(--cf-yellow);
+            transform: translateY(-1px);
+        }
+        .social-link-btn--mobile_menu {
+            color: var(--cf-white);
+            font-size: 20px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            min-height: 44px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            text-decoration: none;
+            font-size: 0.92rem;
+        }
+        .social-link-btn--mobile_menu i {
+            font-size: 20px;
+            color: var(--cf-yellow);
+        }
+        .social-link-btn--mobile_menu:hover {
+            background-color: rgba(242, 176, 30, 0.15);
+            border-color: var(--cf-yellow);
+            color: var(--cf-yellow);
+        }
+        .social-link-btn--footer {
+            color: var(--cf-white);
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 10px;
+            font-size: 22px;
+            line-height: 1;
+            min-width: 44px;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .social-link-btn--footer:hover,
+        .social-link-btn--footer:focus-visible {
+            background-color: var(--cf-yellow);
+            border-color: var(--cf-yellow);
+            color: var(--cf-black);
+        }
+
+        /* Footer */
+        .footer-tienda {
+            margin-top: auto;
+            background-color: var(--cf-black);
+            color: #E5E7EB;
+            padding: 48px 0 88px;
+            font-size: 0.92rem;
+            border-top: 3px solid var(--cf-yellow);
+        }
+        @media (min-width: 768px) {
+            .footer-tienda {
+                padding-bottom: 32px;
+            }
+        }
+        .footer-link {
+            color: #F3F4F6;
+            text-decoration: none;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 500;
+            transition: color 0.15s ease;
+        }
+        .footer-link:hover,
+        .footer-link:focus-visible {
+            color: var(--cf-yellow);
+            text-decoration: underline;
+        }
+
+        /* Botón Flotante de WhatsApp (Componente WhatsAppButton) */
+        .cf-wa-float {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            z-index: 1035;
+            background-color: var(--cf-yellow);
+            color: var(--cf-black);
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            font-family: var(--font-body);
+            font-weight: 700;
+            border: 2px solid var(--cf-black);
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+        .cf-wa-float:hover,
+        .cf-wa-float:focus-visible {
+            background-color: var(--cf-yellow-hover);
+            color: var(--cf-black);
+            transform: translateY(-2px);
+        }
+        .cf-wa-icon {
+            font-size: 26px;
+            line-height: 1;
+            color: var(--cf-black);
+        }
+        .cf-wa-text {
+            display: none;
+        }
+        @media (min-width: 768px) {
+            .cf-wa-float {
+                width: auto;
+                height: 52px;
+                padding: 0 20px;
+                border-radius: 9999px;
+            }
+            .cf-wa-icon {
+                font-size: 22px;
+            }
+            .cf-wa-text {
+                display: inline;
+                font-size: 0.95rem;
+                white-space: nowrap;
+            }
         }
     </style>
     {% block head_extra %}{% endblock %}
@@ -100,26 +311,55 @@
 <body>
     <!-- Top Bar Anuncio Logístico -->
     <div class="top-banner">
-        <span><i class="bi bi-truck me-1"></i> ¡Envío GRATIS en Paraná en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo if envio_gratis_minimo else 100000) }}! &bull; Entrega express con Moto Uber</span>
+        <span><i class="bi bi-truck me-1" aria-hidden="true"></i> ¡Envío <strong>GRATIS</strong> en Paraná en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo if envio_gratis_minimo else 30000) }}! &bull; Entrega express con Moto Uber</span>
     </div>
 
     <!-- Barra de Navegación -->
-    <nav class="navbar navbar-expand-lg navbar-tienda sticky-top py-3">
+    <header class="navbar navbar-expand-lg navbar-tienda sticky-top py-2">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="/tienda">
-                <img src="/static/img/logo.jpg" alt="Logo" class="rounded shadow-sm" style="height: 42px; width: 42px; object-fit: cover;">
-                <span class="fs-4 text-dark">C&F <span style="color: var(--brand-primary);">Multitienda</span></span>
+            <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="/tienda">
+                <img src="/static/img/logo.jpg" alt="Logo C&amp;F Multitienda" width="44" height="44" class="rounded" style="object-fit: cover;">
+                <span class="navbar-brand-title">C&amp;F <span>Multitienda</span></span>
             </a>
 
-            <div class="d-flex align-items-center gap-3 ms-auto">
-                <a href="/tienda/carrito" class="btn btn-outline-dark position-relative d-flex align-items-center gap-2 px-3 py-2 rounded-pill shadow-sm">
-                    <i class="bi bi-bag fs-5"></i>
-                    <span class="d-none d-sm-inline fw-semibold">Carrito</span>
-                    <span id="cart-counter-badge" class="badge bg-danger cart-badge">0</span>
+            <!-- Acciones Mobile: Carrito + Menú Hamburguesa -->
+            <div class="d-flex align-items-center gap-2 d-lg-none ms-auto">
+                <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-inline-flex align-items-center justify-content-center px-3 rounded-pill" aria-label="Ver carrito de compras">
+                    <i class="bi bi-bag fs-5" aria-hidden="true"></i>
+                    <span id="cart-counter-badge-mobile" class="badge cart-badge">0</span>
                 </a>
+                <button class="navbar-toggler-tienda" type="button" data-bs-toggle="collapse" data-bs-target="#tiendaNavbarCollapse" aria-controls="tiendaNavbarCollapse" aria-expanded="false" aria-label="Abrir menú de navegación y redes">
+                    <i class="bi bi-list fs-4" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <!-- Menú Desktop & Colapsable Mobile -->
+            <div class="collapse navbar-collapse" id="tiendaNavbarCollapse">
+                <nav class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 gap-lg-3 ms-auto pt-3 pt-lg-0">
+                    <a href="/tienda/como-comprar" class="nav-link-tienda">Cómo comprar</a>
+                    <a href="/tienda/envios" class="nav-link-tienda">Envíos</a>
+
+                    <!-- Redes Desktop (arriba a la derecha, 24px) -->
+                    <div class="d-none d-lg-flex align-items-center ps-lg-2 border-start border-secondary border-opacity-50">
+                        {{ social_links(store_cfg, variant="header") }}
+                    </div>
+
+                    <!-- Redes Mobile (colapsadas en el menú) -->
+                    <div class="d-lg-none pt-2 pb-1 border-top border-secondary border-opacity-50">
+                        <span class="small text-secondary d-block mb-2">Seguinos y consultanos:</span>
+                        {{ social_links(store_cfg, variant="mobile_menu") }}
+                    </div>
+
+                    <!-- Botón Carrito Desktop -->
+                    <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-none d-lg-inline-flex align-items-center gap-2 px-3 rounded-pill ms-lg-2" aria-label="Ver carrito de compras">
+                        <i class="bi bi-bag fs-5" aria-hidden="true"></i>
+                        <span>Carrito</span>
+                        <span id="cart-counter-badge" class="badge cart-badge">0</span>
+                    </a>
+                </nav>
             </div>
         </div>
-    </nav>
+    </header>
 
     <!-- Contenido Principal -->
     <main class="py-4">
@@ -131,36 +371,76 @@
         <div class="container">
             <div class="row g-4 mb-4">
                 <div class="col-md-4">
-                    <h6 class="text-white fw-bold mb-3">C&F Multitienda</h6>
-                    <p class="text-secondary small">Marroquinería, accesorios y artículos seleccionados. Calidad y atención personalizada en Paraná, Entre Ríos.</p>
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <img src="/static/img/logo.jpg" alt="C&amp;F Multitienda" width="40" height="40" class="rounded" style="object-fit: cover;">
+                        <h5 class="text-white mb-0 font-display">C&amp;F <span style="color: var(--cf-yellow);">Multitienda</span></h5>
+                    </div>
+                    <p class="text-light opacity-75 small mb-3">
+                        Marroquinería, mochilas, carteras y accesorios seleccionados en Paraná, Entre Ríos.
+                    </p>
+                    {{ social_links(store_cfg, variant="footer") }}
                 </div>
+
                 <div class="col-md-4">
-                    <h6 class="text-white fw-bold mb-3">Formas de Pago y Envíos</h6>
-                    <ul class="list-unstyled small text-secondary">
-                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>20% OFF</strong> abonando con Transferencia Bancaria</li>
-                        <li class="mb-1"><i class="bi bi-check2-circle text-primary me-2"></i>Tarjetas de Crédito / Débito con Mercado Pago</li>
-                        <li><i class="bi bi-check2-circle text-warning me-2"></i>Envíos directos en Paraná con Moto Uber</li>
+                    <h6 class="text-white fw-bold text-uppercase small mb-3" style="letter-spacing: 0.06em; color: var(--cf-yellow) !important;">Información Útil</h6>
+                    <ul class="list-unstyled mb-0">
+                        <li>
+                            <a href="/tienda/como-comprar" class="footer-link">
+                                <i class="bi bi-bag-check text-warning" aria-hidden="true"></i>
+                                <span>Cómo comprar</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/tienda/envios" class="footer-link">
+                                <i class="bi bi-truck text-warning" aria-hidden="true"></i>
+                                <span>Envíos y entregas</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="/tienda" class="footer-link">
+                                <i class="bi bi-grid text-warning" aria-hidden="true"></i>
+                                <span>Catálogo completo</span>
+                            </a>
+                        </li>
                     </ul>
                 </div>
+
                 <div class="col-md-4">
-                    <h6 class="text-white fw-bold mb-3">Atención y Contacto</h6>
-                    <ul class="list-unstyled small text-secondary">
-                        <li class="mb-2"><i class="bi bi-whatsapp text-success me-2"></i><strong>Atención y Pedidos por WhatsApp</strong></li>
-                        <li class="mb-2"><i class="bi bi-clock me-2"></i>Lunes a Sábados de 9:00 a 19:00 hs</li>
-                        <li><i class="bi bi-geo-alt me-2"></i>Fábrica y Local en Paraná, Entre Ríos</li>
+                    <h6 class="text-white fw-bold text-uppercase small mb-3" style="letter-spacing: 0.06em; color: var(--cf-yellow) !important;">Local y Horarios</h6>
+                    <ul class="list-unstyled small text-light mb-0">
+                        <li class="mb-2 d-flex align-items-start gap-2">
+                            <i class="bi bi-geo-alt-fill text-warning mt-1" aria-hidden="true"></i>
+                            <span>{{ store_cfg.direccion }}</span>
+                        </li>
+                        <li class="mb-2 d-flex align-items-start gap-2">
+                            <i class="bi bi-clock-fill text-warning mt-1" aria-hidden="true"></i>
+                            <span>{{ store_cfg.horarios }}</span>
+                        </li>
+                        <li class="d-flex align-items-start gap-2">
+                            <i class="bi bi-credit-card-2-front-fill text-warning mt-1" aria-hidden="true"></i>
+                            <span><strong>20% OFF</strong> por Transferencia &bull; Tarjetas vía Mercado Pago</span>
+                        </li>
                     </ul>
                 </div>
             </div>
-            <div class="border-top border-secondary pt-3 text-center text-secondary small">
-                &copy; 2026 C&F Multitienda. Todos los derechos reservados.
+
+            <div class="border-top border-secondary border-opacity-50 pt-3 text-center text-light opacity-75 small">
+                &copy; 2026 C&amp;F Multitienda &mdash; Paraná, Argentina. Todos los derechos reservados.
             </div>
         </div>
     </footer>
 
+    <!-- Botón Flotante de WhatsApp (Oculto en Checkout / Pago) -->
+    {{ whatsapp_button(
+        store_cfg,
+        product_name=wa_product_name if wa_product_name is defined else None,
+        product_url=wa_product_url if wa_product_url is defined else None,
+        hide_whatsapp=hide_whatsapp if hide_whatsapp is defined else False
+    ) }}
+
     <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Carrito en LocalStorage compartido
         function getCart() {
             try {
                 return JSON.parse(localStorage.getItem('marroquineria_cart')) || [];
@@ -175,11 +455,13 @@
         function updateCartCounter() {
             const cart = getCart();
             const totalItems = cart.reduce((acc, it) => acc + (it.cantidad || 1), 0);
-            const badge = document.getElementById('cart-counter-badge');
-            if (badge) {
-                badge.innerText = totalItems;
-                badge.style.display = totalItems > 0 ? 'inline-block' : 'none';
-            }
+            ['cart-counter-badge', 'cart-counter-badge-mobile'].forEach(id => {
+                const badge = document.getElementById(id);
+                if (badge) {
+                    badge.innerText = totalItems;
+                    badge.style.display = totalItems > 0 ? 'inline-block' : 'none';
+                }
+            });
         }
         document.addEventListener('DOMContentLoaded', updateCartCounter);
     </script>

@@ -1,0 +1,37 @@
+{% extends "tienda/base_tienda.html" %}
+
+{% block title %}Envíos y Entregas{% endblock %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 880px;">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small">
+            <li class="breadcrumb-item"><a href="/tienda" class="text-decoration-none text-muted">Tienda</a></li>
+            <li class="breadcrumb-item active text-dark fw-semibold" aria-current="page">Envíos</li>
+        </ol>
+    </nav>
+
+    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+        <span class="badge bg-warning text-dark align-self-start mb-2 fw-bold px-3 py-2">Logística Paraná</span>
+        <h1 class="h2 mb-3">Envíos y Retiros en Local</h1>
+        <p class="text-secondary mb-4">Entregas rápidas en el día en Paraná y zonas cercanas.</p>
+
+        <div class="list-group list-group-flush mb-4">
+            <div class="list-group-item px-0 py-3">
+                <h6 class="fw-bold mb-1"><i class="bi bi-truck text-warning me-2"></i>Envíos en Paraná (Centro, Norte y Sur)</h6>
+                <p class="small text-secondary mb-0">Entregas mediante Moto Uber / Didi en la franja horaria de 14:00 a 18:00 hs. <strong>¡Gratis en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo) }}!</strong></p>
+            </div>
+            <div class="list-group-item px-0 py-3">
+                <h6 class="fw-bold mb-1"><i class="bi bi-geo-alt text-warning me-2"></i>Alrededores (San Benito, Oro Verde, Colonia Avellaneda, San Agustín)</h6>
+                <p class="small text-secondary mb-0">Envíos coordinados a domicilio por mensajería express.</p>
+            </div>
+            <div class="list-group-item px-0 py-3">
+                <h6 class="fw-bold mb-1"><i class="bi bi-shop text-warning me-2"></i>Retiro en nuestro local</h6>
+                <p class="small text-secondary mb-0">Sin cargo. {{ get_store_social_config().direccion }} &mdash; {{ get_store_social_config().horarios }}.</p>
+            </div>
+        </div>
+
+        <a href="/tienda" class="btn btn-brand rounded-pill px-4 align-self-start">Explorar Productos</a>
+    </div>
+</div>
+{% endblock %}

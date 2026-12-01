@@ -1,4 +1,5 @@
 {% extends "tienda/base_tienda.html" %}
+{% set hide_whatsapp = true %}
 
 {% block title %}Pedido {{ pedido.codigo_seguimiento }}{% endblock %}
 
@@ -72,13 +73,15 @@
                         Para que podamos verificar la acreditación bancaria y despachar tu pedido lo antes posible, envianos la captura de la transferencia por WhatsApp:
                     </p>
 
+                    {% if whatsapp_url %}
                     <div class="d-grid gap-2 mb-4">
-                        <a href="{{ whatsapp_url }}" target="_blank" class="btn btn-success btn-lg rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 py-3">
+                        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-lg rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 py-3">
                             <i class="bi bi-whatsapp fs-4"></i>
                             <span>Enviar Comprobante por WhatsApp</span>
                         </a>
                         <small class="text-center text-muted">Se abrirá WhatsApp con el número de pedido <strong>#{{ pedido.codigo_seguimiento }}</strong> y el monto exacto ya completados.</small>
                     </div>
+                    {% endif %}
 
                     <!-- Opción secundaria: Subir comprobante en la web -->
                     <div class="p-3 bg-white rounded-3 border">

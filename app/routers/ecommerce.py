@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request, HTTPException, Query, status, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.config import settings
+from app.social_config import build_whatsapp_url
 from app.templating import templates
 from app.database import DatabaseError, RecordNotFoundError
 from app.models.ecommerce import (
@@ -122,7 +123,7 @@ def tienda_pedido_seguimiento(request: Request, codigo: str, status_param: Optio
     monto_total = float(pedido["total"])
     monto_str = f"${monto_total:,.2f}".replace(",", "@").replace(".", ",").replace("@", ".")
     mensaje_wa = f"Hola, adjunto comprobante del pedido #{pedido['codigo_seguimiento']} por un total de {monto_str}"
-    whatsapp_url = f"https://wa.me/{settings.WHATSAPP_NUMERO}?text={urllib.parse.quote(mensaje_wa)}"
+    whatsapp_url = build_whatsapp_url(mensaje_wa)
 
     return templates.TemplateResponse(
         "tienda/pedido.html",
@@ -136,6 +137,30 @@ def tienda_pedido_seguimiento(request: Request, codigo: str, status_param: Optio
             "bank_banco": settings.BANK_BANCO,
             "whatsapp_numero": settings.WHATSAPP_NUMERO,
             "whatsapp_url": whatsapp_url
+        }
+    )
+
+
+@router.get("/tienda/como-comprar", response_class=HTMLResponse)
+def tienda_como_comprar(request: Request):
+    """Guía rápida de cómo comprar en la tienda online."""
+    return templates.TemplateResponse(
+        "tienda/como_comprar.html",
+        {
+            "request": request,
+            "envio_gratis_minimo": settings.ENVIO_GRATIS_MINIMO,
+        }
+    )
+
+
+@router.get("/tienda/envios", response_class=HTMLResponse)
+def tienda_envios(request: Request):
+    """Información de envíos y entregas en Paraná y alrededores."""
+    return templates.TemplateResponse(
+        "tienda/envios.html",
+        {
+            "request": request,
+            "envio_gratis_minimo": settings.ENVIO_GRATIS_MINIMO,
         }
     )
 

@@ -40,11 +40,19 @@ class Settings(BaseSettings):
     # Datos bancarios para transferencias
     BANK_ALIAS: str = "marroquineria.parana"
     BANK_CBU: str = "0000003100010000000000"
-    BANK_TITULAR: str = "Marroquinería Paraná"
+    BANK_TITULAR: str = "C&F Multitienda"
     BANK_BANCO: str = "Banco de Entre Ríos"
 
-    # WhatsApp Oficial para recepción de comprobantes
-    WHATSAPP_NUMERO: str = "5493435123456"
+    # Redes Sociales, Contacto y Datos del Local (variables de entorno, nunca hardcodeado)
+    WHATSAPP_NUMERO: str = ""
+    INSTAGRAM_USUARIO: str = ""
+    FACEBOOK_PAGINA: str = ""
+    TIENDA_DIRECCION: str = "Paraná, Entre Ríos, Argentina"
+    TIENDA_HORARIOS: str = "Lunes a Sábados de 9:00 a 13:00 y 16:30 a 20:30 hs"
+
+    # Meta Business / Pixel (se configuran en Render para producción)
+    META_PIXEL_ID: str = ""
+    META_DOMAIN_VERIFICATION: str = ""
 
     # Envíos en Paraná y Alrededores (Moto Uber / Didi)
     ENVIO_GRATIS_MINIMO: Decimal = Decimal("30000.00")

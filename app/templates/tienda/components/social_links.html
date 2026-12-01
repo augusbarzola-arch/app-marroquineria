@@ -1,0 +1,48 @@
+{% macro social_links(config, variant="header") %}
+{% set items = [] %}
+{% if config.instagram_url %}
+    {% set _ = items.append({
+        "name": "Instagram",
+        "href": config.instagram_url,
+        "icon": "bi-instagram",
+        "label": "Seguinos en Instagram (@" ~ config.instagram_usuario ~ ")"
+    }) %}
+{% endif %}
+{% if config.facebook_url %}
+    {% set _ = items.append({
+        "name": "Facebook",
+        "href": config.facebook_url,
+        "icon": "bi-facebook",
+        "label": "Visitá nuestra página de Facebook"
+    }) %}
+{% endif %}
+{% if config.whatsapp_url %}
+    {% set _ = items.append({
+        "name": "WhatsApp",
+        "href": config.whatsapp_url,
+        "icon": "bi-whatsapp",
+        "label": "Escribinos por WhatsApp"
+    }) %}
+{% endif %}
+
+{% if items %}
+<ul class="social-links-list social-links--{{ variant }} list-unstyled d-flex align-items-center mb-0 {% if variant == 'header' %}gap-3 justify-content-lg-end{% else %}gap-2 flex-wrap{% endif %}"
+    aria-label="Redes sociales de {{ config.brand_name }}">
+    {% for item in items %}
+    <li>
+        <a href="{{ item.href }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           aria-label="{{ item.label }}"
+           title="{{ item.name }}"
+           class="social-link-btn social-link-btn--{{ variant }}">
+            <i class="bi {{ item.icon }}" aria-hidden="true"></i>
+            {% if variant == "mobile_menu" %}
+            <span class="ms-2 fw-semibold">{{ item.name }}</span>
+            {% endif %}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

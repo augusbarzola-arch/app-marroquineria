@@ -1,4 +1,6 @@
 {% extends "tienda/base_tienda.html" %}
+{% set wa_product_name = producto.nombre_producto %}
+{% set wa_product_url = request.url | string %}
 
 {% block title %}{{ producto.nombre_producto }}{% endblock %}
 
