@@ -1,0 +1,241 @@
+{
+  "c1": [
+    {
+      "nombre_producto": "Billetera Dama Cierre Cuerina",
+      "nombre_color": "Beige",
+      "nombre_tamano": "Único",
+      "stock_actual": "32",
+      "stock_minimo": "5"
+    },
+    {
+      "nombre_producto": "Billetera Hombre Clásica",
+      "nombre_color": "Marrón",
+      "nombre_tamano": "Único",
+      "stock_actual": "45",
+      "stock_minimo": "5"
+    },
+    {
+      "nombre_producto": "Billetera Hombre Clásica",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "15",
+      "stock_minimo": "5"
+    },
+    {
+      "nombre_producto": "Billetera Tarjetero Slim",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "30",
+      "stock_minimo": "8"
+    },
+    {
+      "nombre_producto": "Bolso Deportivo 50L",
+      "nombre_color": "Azul",
+      "nombre_tamano": "Único",
+      "stock_actual": "9",
+      "stock_minimo": "3"
+    }
+  ],
+  "c2": [
+    {
+      "nombre_producto": "Cartera Bandolera de Cuero",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "1",
+      "stock_minimo": "3"
+    },
+    {
+      "nombre_producto": "Mochila Urbana Porta Notebook",
+      "nombre_color": "Rojo",
+      "nombre_tamano": "Único",
+      "stock_actual": "2",
+      "stock_minimo": "3"
+    },
+    {
+      "nombre_producto": "Organizador Cables y Accesorios",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "0",
+      "stock_minimo": "3"
+    },
+    {
+      "nombre_producto": "Riñonera Urbana Unisex",
+      "nombre_color": "Rojo",
+      "nombre_tamano": "Único",
+      "stock_actual": "2",
+      "stock_minimo": "5"
+    },
+    {
+      "nombre_producto": "Valija 24 Rígida Carry On",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Chica",
+      "stock_actual": "0",
+      "stock_minimo": "2"
+    }
+  ],
+  "c3": [
+    {
+      "id_venta": "5",
+      "fecha_hora": "2026-03-15 09:30:00",
+      "nombre_medio": "Transferencia",
+      "monto_total": "35200.00"
+    },
+    {
+      "id_venta": "6",
+      "fecha_hora": "2026-03-15 17:15:00",
+      "nombre_medio": "Tarjeta de Débito",
+      "monto_total": "10000.00"
+    }
+  ],
+  "c4": [
+    {
+      "id_devolucion": "1",
+      "fecha": "2026-03-06 12:00:00",
+      "motivo": "CAMBIO",
+      "nombre_producto": "Billetera Hombre Clásica",
+      "nombre_color": "Marrón",
+      "cantidad": "1",
+      "monto_diferencia": "-2400.00"
+    },
+    {
+      "id_devolucion": "2",
+      "fecha": "2026-03-11 17:30:00",
+      "motivo": "REPARACION",
+      "nombre_producto": "Riñonera Urbana Unisex",
+      "nombre_color": "Negro",
+      "cantidad": "1",
+      "monto_diferencia": "0.00"
+    },
+    {
+      "id_devolucion": "3",
+      "fecha": "2026-03-12 11:00:00",
+      "motivo": "DEVOLUCION",
+      "nombre_producto": "Mochila Urbana Porta Notebook",
+      "nombre_color": "Negro",
+      "cantidad": "1",
+      "monto_diferencia": "0.00"
+    }
+  ],
+  "c5": [
+    {
+      "id_producto": "1",
+      "nombre_producto": "Billetera Hombre Clásica",
+      "precio_lista": "16000.00"
+    },
+    {
+      "id_producto": "11",
+      "nombre_producto": "Cartera Bandolera de Cuero",
+      "precio_lista": "56000.00"
+    },
+    {
+      "id_producto": "4",
+      "nombre_producto": "Mochila Urbana Porta Notebook",
+      "precio_lista": "44000.00"
+    },
+    {
+      "id_producto": "13",
+      "nombre_producto": "Riñonera Urbana Unisex",
+      "precio_lista": "15000.00"
+    },
+    {
+      "id_producto": "15",
+      "nombre_producto": "Vaso Térmico 500ml",
+      "precio_lista": "10000.00"
+    }
+  ],
+  "c6": [
+    {
+      "id_variante": "3",
+      "nombre_producto": "Billetera Dama Cierre Cuerina",
+      "nombre_color": "Beige",
+      "nombre_tamano": "Único",
+      "stock_actual": "32"
+    },
+    {
+      "id_variante": "2",
+      "nombre_producto": "Billetera Hombre Clásica",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "15"
+    },
+    {
+      "id_variante": "4",
+      "nombre_producto": "Billetera Tarjetero Slim",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "30"
+    },
+    {
+      "id_variante": "18",
+      "nombre_producto": "Bolso Deportivo 50L",
+      "nombre_color": "Azul",
+      "nombre_tamano": "Único",
+      "stock_actual": "9"
+    },
+    {
+      "id_variante": "17",
+      "nombre_producto": "Bolso Deportivo 50L",
+      "nombre_color": "Negro",
+      "nombre_tamano": "Único",
+      "stock_actual": "24"
+    },
+    {
+      "id_variante": "14",
+      "nombre_producto": "Bolso Valija de Mano Plegable",
+      "nombre_color": "Azul",
+      "nombre_tamano": "Mediano",
+      "stock_actual": "8"
+    }
+  ],
+  "c7": [
+    {
+      "id_producto": "16",
+      "nombre_producto": "Organizador Cables y Accesorios",
+      "precio_lista": "9000.00"
+    },
+    {
+      "id_producto": "9",
+      "nombre_producto": "Valija 24 Rígida Carry On",
+      "precio_lista": "90000.00"
+    }
+  ],
+  "c8": [
+    {
+      "id_categoria": "2",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "cantidad_productos": "5"
+    }
+  ],
+  "algebra": [
+    {
+      "nombre_producto": "Mochila Antirrobo Ejecutiva",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "22"
+    },
+    {
+      "nombre_producto": "Mochila Escolar Reforzada",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "26"
+    },
+    {
+      "nombre_producto": "Mochila Urbana Porta Notebook",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "37"
+    },
+    {
+      "nombre_producto": "Mochila Urbana Porta Notebook",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "24"
+    },
+    {
+      "nombre_producto": "Monomochila Deportiva Táctica",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "24"
+    },
+    {
+      "nombre_producto": "Monomochila Infantil",
+      "nombre_categoria": "Mochilas y Monomochilas",
+      "stock_actual": "35"
+    }
+  ]
+}
