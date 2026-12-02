@@ -10,32 +10,34 @@
     <title>{% block title %}Tienda Oficial{% endblock %} - C&amp;F Multitienda</title>
     <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg">
     <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#0B0B0B">
+    <meta name="theme-color" content="#F7F8FA">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     {% if store_cfg.meta_domain_verification %}
     <meta name="facebook-domain-verification" content="{{ store_cfg.meta_domain_verification }}">
     {% endif %}
-    <!-- Google Fonts: Archivo Black (Títulos) & Inter (Textos) -->
+    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
         :root {
-            --cf-black: #0B0B0B;
-            --cf-yellow: #F2B01E;
-            --cf-yellow-hover: #DDA015;
-            --cf-white: #FFFFFF;
-            --cf-surface: #F5F5F5;
-            --brand-primary: #F2B01E;
-            --brand-primary-hover: #DDA015;
-            --brand-accent: #1B7A37;
-            --brand-dark: #0B0B0B;
-            --font-display: 'Archivo Black', Impact, sans-serif;
+            --cf-ink: #1F2937;
+            --cf-ink-strong: #111827;
+            --cf-muted: #6B7280;
+            --cf-bg: #F7F8FA;
+            --cf-surface: rgba(255, 255, 255, 0.88);
+            --cf-section-soft: rgba(17, 24, 39, 0.04);
+            --cf-border: rgba(17, 24, 39, 0.10);
+            --cf-wa-green: #25D366;
+            --cf-wa-green-hover: #1EBE5D;
+            --brand-primary: #1F2937;
+            --brand-primary-hover: #111827;
+            --brand-accent: #15803D;
             --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         }
         html, body {
@@ -43,97 +45,108 @@
         }
         body {
             font-family: var(--font-body);
-            background-color: var(--cf-surface);
-            color: var(--cf-black);
+            background-color: var(--cf-bg);
+            color: var(--cf-ink);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
         }
-        h1, h2, h3, h4, .font-display {
-            font-family: var(--font-display);
-            letter-spacing: 0.01em;
+        h1, h2, h3, h4, h5, .font-display {
+            font-family: var(--font-body);
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            color: var(--cf-ink-strong);
         }
         .top-banner {
-            background-color: var(--cf-black);
-            color: var(--cf-white);
+            background-color: var(--cf-section-soft);
+            color: var(--cf-ink);
             font-size: 0.85rem;
             padding: 8px 12px;
             text-align: center;
             font-weight: 500;
-            border-bottom: 2px solid var(--cf-yellow);
-        }
-        .top-banner strong, .top-banner i {
-            color: var(--cf-yellow);
+            border-bottom: 1px solid var(--cf-border);
         }
         .navbar-tienda {
-            background-color: var(--cf-black);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+            background-color: var(--cf-surface);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--cf-border);
+            box-shadow: 0 2px 12px rgba(17, 24, 39, 0.04);
         }
         .navbar-brand-title {
-            font-family: var(--font-display);
-            color: var(--cf-white);
+            font-family: var(--font-body);
+            font-weight: 800;
+            color: var(--cf-ink-strong);
             line-height: 1.1;
             font-size: clamp(1rem, 4.2vw, 1.25rem);
         }
-        .navbar-brand-title span {
-            color: var(--cf-yellow);
-        }
         .navbar-tienda .nav-link-tienda {
-            color: #E5E7EB;
+            color: var(--cf-ink);
             text-decoration: none;
             font-weight: 500;
             font-size: 0.92rem;
             min-height: 44px;
             display: inline-flex;
             align-items: center;
-            padding: 0 10px;
-            transition: color 0.15s ease;
+            padding: 0 12px;
+            border-radius: 9999px;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
         .navbar-tienda .nav-link-tienda:hover {
-            color: var(--cf-yellow);
+            background-color: rgba(17, 24, 39, 0.06);
+            color: var(--cf-ink-strong);
         }
         .navbar-toggler-tienda {
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            color: var(--cf-white);
+            border: 1px solid var(--cf-border);
+            color: var(--cf-ink-strong);
             min-width: 44px;
             min-height: 44px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 10px;
-            background: transparent;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.7);
         }
         .navbar-toggler-tienda:focus-visible {
-            outline: 2px solid var(--cf-yellow);
+            outline: 2px solid var(--cf-ink-strong);
             outline-offset: 2px;
         }
-        .btn-cart-tienda {
-            background-color: var(--cf-yellow);
-            color: var(--cf-black);
-            border: none;
-            font-weight: 700;
-            min-height: 44px;
-            transition: background-color 0.2s ease, transform 0.2s ease;
-        }
-        .btn-cart-tienda:hover {
-            background-color: var(--cf-yellow-hover);
-            color: var(--cf-black);
-            transform: translateY(-1px);
-        }
+
+        /* Botones unificados estilo píldora (igual a "Ver opciones y talle") */
+        .btn-pill-unified,
+        .btn-cart-tienda,
         .btn-brand {
-            background-color: var(--cf-yellow);
-            color: var(--cf-black);
-            border: 2px solid var(--cf-black);
-            font-weight: 700;
-            min-height: 44px;
-            transition: all 0.2s ease;
+            background-color: #FFFFFF;
+            color: var(--cf-ink-strong);
+            border: 1.5px solid var(--cf-ink-strong);
+            border-radius: 9999px;
+            font-weight: 600;
+            min-height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
         }
+        .btn-pill-unified:hover,
+        .btn-cart-tienda:hover,
         .btn-brand:hover {
-            background-color: var(--cf-black);
-            color: var(--cf-yellow);
-            transform: translateY(-1px);
+            background-color: var(--cf-ink-strong);
+            color: #FFFFFF;
+            border-color: var(--cf-ink-strong);
         }
+        .btn-pill-unified.active,
+        .btn-pill-unified[aria-current="page"] {
+            background-color: var(--cf-ink-strong) !important;
+            color: #FFFFFF !important;
+            border-color: var(--cf-ink-strong) !important;
+        }
+        .btn-cart-tienda {
+            min-height: 44px;
+            padding: 0 16px;
+        }
+
         .price-web-old {
             text-decoration: line-through;
             color: #6B7280;
@@ -154,62 +167,65 @@
             font-size: 0.75rem;
         }
         .cart-badge {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             position: absolute;
             top: -5px;
             right: -6px;
             border-radius: 50%;
             padding: 3px 6px;
-            background-color: var(--cf-black);
-            color: var(--cf-white);
-            border: 2px solid var(--cf-yellow);
+            background-color: var(--cf-ink-strong);
+            color: #FFFFFF;
+            border: 2px solid #FFFFFF;
         }
 
         /* Íconos de Redes Sociales (Componente SocialLinks) */
         .social-link-btn--header {
-            color: var(--cf-white);
+            color: var(--cf-ink);
             font-size: 24px;
             line-height: 1;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 32px;
-            height: 32px;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
             text-decoration: none;
-            transition: color 0.15s ease, transform 0.15s ease;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
         .social-link-btn--header:hover,
         .social-link-btn--header:focus-visible {
-            color: var(--cf-yellow);
-            transform: translateY(-1px);
+            background-color: rgba(17, 24, 39, 0.08);
+            color: var(--cf-ink-strong);
         }
         .social-link-btn--mobile_menu {
-            color: var(--cf-white);
-            font-size: 20px;
-            line-height: 1;
+            color: var(--cf-ink-strong);
             display: inline-flex;
             align-items: center;
             min-height: 44px;
             padding: 8px 14px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 9999px;
+            border: 1px solid var(--cf-border);
+            background-color: rgba(255, 255, 255, 0.8);
             text-decoration: none;
             font-size: 0.92rem;
         }
         .social-link-btn--mobile_menu i {
             font-size: 20px;
-            color: var(--cf-yellow);
+            color: var(--cf-ink-strong);
         }
         .social-link-btn--mobile_menu:hover {
-            background-color: rgba(242, 176, 30, 0.15);
-            border-color: var(--cf-yellow);
-            color: var(--cf-yellow);
+            background-color: var(--cf-ink-strong);
+            border-color: var(--cf-ink-strong);
+            color: #FFFFFF;
+        }
+        .social-link-btn--mobile_menu:hover i {
+            color: #FFFFFF;
         }
         .social-link-btn--footer {
-            color: var(--cf-white);
-            background-color: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            border-radius: 10px;
+            color: var(--cf-ink-strong);
+            background-color: rgba(255, 255, 255, 0.72);
+            border: 1px solid var(--cf-border);
+            border-radius: 9999px;
             font-size: 22px;
             line-height: 1;
             min-width: 44px;
@@ -222,19 +238,19 @@
         }
         .social-link-btn--footer:hover,
         .social-link-btn--footer:focus-visible {
-            background-color: var(--cf-yellow);
-            border-color: var(--cf-yellow);
-            color: var(--cf-black);
+            background-color: var(--cf-ink-strong);
+            border-color: var(--cf-ink-strong);
+            color: #FFFFFF;
         }
 
-        /* Footer */
+        /* Footer suave y semi-transparente */
         .footer-tienda {
             margin-top: auto;
-            background-color: var(--cf-black);
-            color: #E5E7EB;
-            padding: 48px 0 88px;
+            background-color: var(--cf-section-soft);
+            color: var(--cf-ink);
+            padding: 44px 0 88px;
             font-size: 0.92rem;
-            border-top: 3px solid var(--cf-yellow);
+            border-top: 1px solid var(--cf-border);
         }
         @media (min-width: 768px) {
             .footer-tienda {
@@ -242,7 +258,7 @@
             }
         }
         .footer-link {
-            color: #F3F4F6;
+            color: var(--cf-ink-strong);
             text-decoration: none;
             min-height: 44px;
             display: inline-flex;
@@ -253,18 +269,18 @@
         }
         .footer-link:hover,
         .footer-link:focus-visible {
-            color: var(--cf-yellow);
+            color: #000000;
             text-decoration: underline;
         }
 
-        /* Botón Flotante de WhatsApp (Componente WhatsAppButton) */
+        /* Botón Flotante de WhatsApp (Verde WhatsApp limpio, sin amarillo) */
         .cf-wa-float {
             position: fixed;
             bottom: 16px;
             right: 16px;
             z-index: 1035;
-            background-color: var(--cf-yellow);
-            color: var(--cf-black);
+            background-color: var(--cf-wa-green);
+            color: #FFFFFF;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -274,20 +290,21 @@
             height: 56px;
             border-radius: 50%;
             font-family: var(--font-body);
-            font-weight: 700;
-            border: 2px solid var(--cf-black);
-            transition: transform 0.2s ease, background-color 0.2s ease;
+            font-weight: 600;
+            box-shadow: 0 6px 20px rgba(37, 211, 102, 0.30);
+            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
         }
         .cf-wa-float:hover,
         .cf-wa-float:focus-visible {
-            background-color: var(--cf-yellow-hover);
-            color: var(--cf-black);
+            background-color: var(--cf-wa-green-hover);
+            color: #FFFFFF;
             transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(37, 211, 102, 0.38);
         }
         .cf-wa-icon {
             font-size: 26px;
             line-height: 1;
-            color: var(--cf-black);
+            color: #FFFFFF;
         }
         .cf-wa-text {
             display: none;
@@ -295,7 +312,7 @@
         @media (min-width: 768px) {
             .cf-wa-float {
                 width: auto;
-                height: 52px;
+                height: 50px;
                 padding: 0 20px;
                 border-radius: 9999px;
             }
@@ -304,7 +321,7 @@
             }
             .cf-wa-text {
                 display: inline;
-                font-size: 0.95rem;
+                font-size: 0.94rem;
                 white-space: nowrap;
             }
         }
@@ -329,7 +346,6 @@
             fbq('init', '{{ store_cfg.meta_pixel_id }}');
             fbq('track', 'PageView');
 
-            // Seguimiento SPA en cambios de ruta via History API
             var origPushState = history.pushState;
             history.pushState = function() {
                 origPushState.apply(this, arguments);
@@ -362,20 +378,20 @@
 <body>
     <!-- Top Bar Anuncio Logístico -->
     <div class="top-banner">
-        <span><i class="bi bi-truck me-1" aria-hidden="true"></i> Envío <strong>GRATIS</strong> en Paraná desde ${{ "{:,.0f}".format(envio_gratis_minimo if envio_gratis_minimo else 30000) }} — Entrega con Moto Uber</span>
+        <span><i class="bi bi-truck me-1" aria-hidden="true"></i> Entrega con <strong>cadete</strong> en Paraná y alrededores &bull; Retiro en local sin cargo</span>
     </div>
 
     <!-- Barra de Navegación -->
     <header class="navbar navbar-expand-lg navbar-tienda sticky-top py-2">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="/tienda">
-                <img src="/static/img/logo.jpg" alt="Logo C&amp;F Multitienda" width="44" height="44" class="rounded" style="object-fit: cover;">
-                <span class="navbar-brand-title">C&amp;F <span>Multitienda</span></span>
+                <img src="/static/img/logo.jpg" alt="Logo C&amp;F Multitienda" width="42" height="42" class="rounded-3 shadow-sm" style="object-fit: cover;">
+                <span class="navbar-brand-title">C&amp;F Multitienda</span>
             </a>
 
             <!-- Acciones Mobile: Carrito + Menú Hamburguesa -->
             <div class="d-flex align-items-center gap-2 d-lg-none ms-auto">
-                <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-inline-flex align-items-center justify-content-center px-3 rounded-pill" aria-label="Ver carrito de compras">
+                <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-inline-flex align-items-center justify-content-center px-3" aria-label="Ver carrito de compras">
                     <i class="bi bi-bag fs-5" aria-hidden="true"></i>
                     <span id="cart-counter-badge-mobile" class="badge cart-badge">0</span>
                 </a>
@@ -391,18 +407,18 @@
                     <a href="/tienda/envios" class="nav-link-tienda">Envíos</a>
 
                     <!-- Redes Desktop (arriba a la derecha, 24px) -->
-                    <div class="d-none d-lg-flex align-items-center ps-lg-2 border-start border-secondary border-opacity-50">
+                    <div class="d-none d-lg-flex align-items-center ps-lg-2 border-start border-secondary border-opacity-25">
                         {{ social_links(store_cfg, variant="header") }}
                     </div>
 
                     <!-- Redes Mobile (colapsadas en el menú) -->
-                    <div class="d-lg-none pt-2 pb-1 border-top border-secondary border-opacity-50">
-                        <span class="small text-secondary d-block mb-2">Seguinos y consultanos:</span>
+                    <div class="d-lg-none pt-2 pb-1 border-top border-secondary border-opacity-25">
+                        <span class="small text-muted d-block mb-2">Seguinos y consultanos:</span>
                         {{ social_links(store_cfg, variant="mobile_menu") }}
                     </div>
 
                     <!-- Botón Carrito Desktop -->
-                    <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-none d-lg-inline-flex align-items-center gap-2 px-3 rounded-pill ms-lg-2" aria-label="Ver carrito de compras">
+                    <a href="/tienda/carrito" class="btn btn-cart-tienda position-relative d-none d-lg-inline-flex align-items-center gap-2 ms-lg-2" aria-label="Ver carrito de compras">
                         <i class="bi bi-bag fs-5" aria-hidden="true"></i>
                         <span>Carrito</span>
                         <span id="cart-counter-badge" class="badge cart-badge">0</span>
@@ -423,33 +439,33 @@
             <div class="row g-4 mb-4">
                 <div class="col-md-4">
                     <div class="d-flex align-items-center gap-2 mb-3">
-                        <img src="/static/img/logo.jpg" alt="C&amp;F Multitienda" width="40" height="40" class="rounded" style="object-fit: cover;">
-                        <h5 class="text-white mb-0 font-display">C&amp;F <span style="color: var(--cf-yellow);">Multitienda</span></h5>
+                        <img src="/static/img/logo.jpg" alt="C&amp;F Multitienda" width="38" height="38" class="rounded-3 shadow-sm" style="object-fit: cover;">
+                        <h5 class="mb-0 fw-bold">C&amp;F Multitienda</h5>
                     </div>
-                    <p class="text-light opacity-75 small mb-3">
+                    <p class="text-secondary small mb-3">
                         Marroquinería, mochilas, carteras y accesorios seleccionados en Paraná, Entre Ríos.
                     </p>
                     {{ social_links(store_cfg, variant="footer") }}
                 </div>
 
                 <div class="col-md-4">
-                    <h6 class="text-white fw-bold text-uppercase small mb-3" style="letter-spacing: 0.06em; color: var(--cf-yellow) !important;">Información Útil</h6>
+                    <h6 class="text-uppercase small fw-bold mb-3 text-dark" style="letter-spacing: 0.06em;">Información Útil</h6>
                     <ul class="list-unstyled mb-0">
                         <li>
                             <a href="/tienda/como-comprar" class="footer-link">
-                                <i class="bi bi-bag-check text-warning" aria-hidden="true"></i>
+                                <i class="bi bi-bag-check text-secondary" aria-hidden="true"></i>
                                 <span>Cómo comprar</span>
                             </a>
                         </li>
                         <li>
                             <a href="/tienda/envios" class="footer-link">
-                                <i class="bi bi-truck text-warning" aria-hidden="true"></i>
+                                <i class="bi bi-truck text-secondary" aria-hidden="true"></i>
                                 <span>Envíos y entregas</span>
                             </a>
                         </li>
                         <li>
                             <a href="/tienda" class="footer-link">
-                                <i class="bi bi-grid text-warning" aria-hidden="true"></i>
+                                <i class="bi bi-grid text-secondary" aria-hidden="true"></i>
                                 <span>Catálogo completo</span>
                             </a>
                         </li>
@@ -457,25 +473,25 @@
                 </div>
 
                 <div class="col-md-4">
-                    <h6 class="text-white fw-bold text-uppercase small mb-3" style="letter-spacing: 0.06em; color: var(--cf-yellow) !important;">Local y Horarios</h6>
-                    <ul class="list-unstyled small text-light mb-0">
+                    <h6 class="text-uppercase small fw-bold mb-3 text-dark" style="letter-spacing: 0.06em;">Local y Horarios</h6>
+                    <ul class="list-unstyled small text-secondary mb-0">
                         <li class="mb-2 d-flex align-items-start gap-2">
-                            <i class="bi bi-geo-alt-fill text-warning mt-1" aria-hidden="true"></i>
+                            <i class="bi bi-geo-alt-fill text-dark mt-1" aria-hidden="true"></i>
                             <span>{{ store_cfg.direccion }}</span>
                         </li>
                         <li class="mb-2 d-flex align-items-start gap-2">
-                            <i class="bi bi-clock-fill text-warning mt-1" aria-hidden="true"></i>
+                            <i class="bi bi-clock-fill text-dark mt-1" aria-hidden="true"></i>
                             <span>{{ store_cfg.horarios }}</span>
                         </li>
                         <li class="d-flex align-items-start gap-2">
-                            <i class="bi bi-credit-card-2-front-fill text-warning mt-1" aria-hidden="true"></i>
-                            <span><strong>20% OFF</strong> por Transferencia o tarjetas vía Mercado Pago</span>
+                            <i class="bi bi-credit-card-2-front-fill text-dark mt-1" aria-hidden="true"></i>
+                            <span><strong>20% OFF</strong> por Transferencia &bull; Tarjetas vía Mercado Pago</span>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <div class="border-top border-secondary border-opacity-50 pt-3 text-center text-light opacity-75 small">
+            <div class="border-top border-secondary border-opacity-25 pt-3 text-center text-secondary small">
                 &copy; 2026 C&amp;F Multitienda &mdash; Paraná, Argentina. Todos los derechos reservados.
             </div>
         </div>

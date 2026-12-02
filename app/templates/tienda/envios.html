@@ -12,25 +12,21 @@
     </nav>
 
     <div class="bg-white border rounded-3 p-4 p-md-5">
-        <h1 class="h2 mb-2">Envíos y Retiros en Local</h1>
-        <p class="text-secondary mb-4">Opciones de envío a domicilio en Paraná, alrededores y retiro sin cargo en el local.</p>
+        <h1 class="h2 mb-2">Modalidades de Entrega</h1>
+        <p class="text-secondary mb-4">Elegí la opción que te quede más cómoda al finalizar tu compra.</p>
 
         <div class="list-group list-group-flush border-top mb-4">
             <div class="list-group-item px-0 py-3">
-                <h2 class="h6 fw-bold mb-1"><i class="bi bi-truck text-warning me-2"></i>Envíos en Paraná (Centro, Norte y Sur)</h2>
-                <p class="small text-secondary mb-0">Entregas mediante Moto Uber / Didi en la franja horaria de 14:00 a 18:00 hs. <strong>Gratis en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo) }}.</strong></p>
+                <h2 class="h6 fw-bold mb-1"><i class="bi bi-truck text-dark me-2"></i>Envío con cadete</h2>
+                <p class="small text-secondary mb-0">Entregas rápidas a domicilio en Paraná y alrededores coordinando horario luego de tu compra.</p>
             </div>
             <div class="list-group-item px-0 py-3">
-                <h2 class="h6 fw-bold mb-1"><i class="bi bi-geo-alt text-warning me-2"></i>Alrededores (San Benito, Oro Verde, Colonia Avellaneda, San Agustín)</h2>
-                <p class="small text-secondary mb-0">Envíos coordinados a domicilio por mensajería.</p>
-            </div>
-            <div class="list-group-item px-0 py-3">
-                <h2 class="h6 fw-bold mb-1"><i class="bi bi-shop text-warning me-2"></i>Retiro en nuestro local</h2>
-                <p class="small text-secondary mb-0">Sin cargo. {{ get_store_social_config().direccion }} — {{ get_store_social_config().horarios }}.</p>
+                <h2 class="h6 fw-bold mb-1"><i class="bi bi-shop text-dark me-2"></i>Retiro en local</h2>
+                <p class="small text-secondary mb-0">Sin cargo. {{ get_store_social_config().direccion }} &mdash; {{ get_store_social_config().horarios }}.</p>
             </div>
         </div>
 
-        <a href="/tienda" class="btn btn-brand rounded-pill px-4">Explorar Productos</a>
+        <a href="/tienda" class="btn btn-pill-unified px-4">Explorar Productos</a>
     </div>
 </div>
 {% endblock %}

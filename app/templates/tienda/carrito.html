@@ -56,28 +56,22 @@
                         <input type="email" id="cust-email" class="form-control form-control-sm" placeholder="Ej: juan@gmail.com" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Zona de Entrega (Paraná y Alrededores) *</label>
+                        <label class="form-label small fw-semibold">Modalidad de Entrega *</label>
                         <select id="cust-zona" class="form-select form-select-sm" onchange="recalculateTotals()">
-                            <option value="Paraná Centro" data-costo="{{ costo_parana }}" selected>Paraná - Centro (${{ "{:,.0f}".format(costo_parana) }})</option>
-                            <option value="Paraná Norte" data-costo="{{ costo_parana }}">Paraná - Norte (${{ "{:,.0f}".format(costo_parana) }})</option>
-                            <option value="Paraná Sur" data-costo="{{ costo_parana }}">Paraná - Sur (${{ "{:,.0f}".format(costo_parana) }})</option>
-                            <option value="San Benito" data-costo="{{ costo_alrededores }}">San Benito (${{ "{:,.0f}".format(costo_alrededores) }})</option>
-                            <option value="Colonia Avellaneda" data-costo="{{ costo_alrededores }}">Colonia Avellaneda (${{ "{:,.0f}".format(costo_alrededores) }})</option>
-                            <option value="Oro Verde" data-costo="{{ costo_alrededores }}">Oro Verde (${{ "{:,.0f}".format(costo_alrededores) }})</option>
-                            <option value="San Agustín" data-costo="{{ costo_alrededores }}">San Agustín (${{ "{:,.0f}".format(costo_alrededores) }})</option>
-                            <option value="Retiro en local" data-costo="0">Retiro en Taller / Local (Gratis)</option>
+                            <option value="Envío con cadete" data-costo="0" selected>Envío con cadete</option>
+                            <option value="Retiro en local" data-costo="0">Retiro en local</option>
                         </select>
                         <small class="text-muted d-block mt-1" style="font-size: 0.76rem;">
-                            <i class="bi bi-clock me-1 text-primary"></i>Envíos con Moto Uber / Didi en franja de <strong>14:00 a 18:00 hs</strong>.
+                            <i class="bi bi-truck me-1"></i>Coordinamos la entrega con cadete o retiro en nuestro local.
                         </small>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small fw-semibold">Dirección de Entrega (Calle, Número, Piso/Depto) *</label>
-                        <input type="text" id="cust-direccion" class="form-control form-control-sm" placeholder="Ej: Urquiza 1050, 2do B" required>
+                        <label class="form-label small fw-semibold">Dirección de Entrega (si elegís envío con cadete) *</label>
+                        <input type="text" id="cust-direccion" class="form-control form-control-sm" placeholder="Ej: Urquiza 1050, Paraná (o 'Retiro en local')" required>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small text-muted">Aclaraciones para la moto (opcional):</label>
-                        <textarea id="cust-observaciones" class="form-control form-control-sm" rows="2" placeholder="Ej: Tocar timbre que no anda portero"></textarea>
+                        <label class="form-label small text-muted">Aclaraciones para la entrega (opcional):</label>
+                        <textarea id="cust-observaciones" class="form-control form-control-sm" rows="2" placeholder="Ej: Horario preferido o referencias"></textarea>
                     </div>
                 </div>
             </div>
@@ -88,26 +82,14 @@
             <div class="bg-white border rounded-3 p-4 sticky-top" style="top: 100px;">
                 <h5 class="fw-bold mb-3">Resumen de Compra</h5>
 
-                <!-- Banner Envío Gratis Progress -->
-                <div id="free-shipping-box" class="p-3 rounded-3 mb-3 border">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="small fw-semibold"><i class="bi bi-truck me-1"></i>Envío Gratis en Paraná</span>
-                        <span id="free-shipping-status" class="small fw-bold"></span>
-                    </div>
-                    <div class="progress" style="height: 6px;">
-                        <div id="free-shipping-progress" class="progress-bar bg-success" role="progressbar" style="width: 0%"></div>
-                    </div>
-                    <small id="free-shipping-hint" class="text-muted d-block mt-1" style="font-size: 0.75rem;"></small>
-                </div>
-
                 <!-- Subtotales -->
                 <div class="d-flex justify-content-between mb-2 small text-secondary">
                     <span>Subtotal Precio de Lista:</span>
                     <span id="sum-subtotal-lista" class="fw-semibold text-dark">$0.00</span>
                 </div>
                 <div class="d-flex justify-content-between mb-2 small text-secondary">
-                    <span>Costo de Envío (Moto Uber):</span>
-                    <span id="sum-envio" class="fw-semibold text-dark">$0.00</span>
+                    <span>Modalidad de Entrega:</span>
+                    <span id="sum-envio" class="fw-semibold text-dark">Envío con cadete</span>
                 </div>
 
                 <hr class="my-2">
@@ -268,40 +250,14 @@
         });
 
         const selectZona = document.getElementById('cust-zona');
-        const selectedOpt = selectZona.options[selectZona.selectedIndex];
-        const costoBase = parseFloat(selectedOpt.getAttribute('data-costo') || 3000);
         const esRetiro = selectZona.value.toLowerCase().includes('retiro');
 
-        let costoEnvio = 0;
-        const progressBox = document.getElementById('free-shipping-progress');
-        const statusBox = document.getElementById('free-shipping-status');
-        const hintBox = document.getElementById('free-shipping-hint');
-
-        if (esRetiro) {
-            costoEnvio = 0;
-            progressBox.style.width = '100%';
-            statusBox.innerHTML = '<span class="badge bg-secondary">Retiro Gratis</span>';
-            hintBox.innerText = 'Retirás sin cargo por nuestro local/taller en Paraná.';
-        } else if (subtotalLista >= ENVIO_GRATIS_MINIMO) {
-            costoEnvio = 0;
-            progressBox.style.width = '100%';
-            statusBox.innerHTML = '<span class="badge bg-success">¡GRATIS!</span>';
-            hintBox.innerText = '¡Genial! Tu compra califica para Envío Gratis con Moto Uber / Didi.';
-        } else {
-            costoEnvio = costoBase;
-            const falta = ENVIO_GRATIS_MINIMO - subtotalLista;
-            const pct = Math.min(100, Math.round((subtotalLista / ENVIO_GRATIS_MINIMO) * 100));
-            progressBox.style.width = `${pct}%`;
-            statusBox.innerText = `$${costoEnvio.toLocaleString('es-AR')}`;
-            hintBox.innerText = `Agregá $${falta.toLocaleString('es-AR', {minimumFractionDigits: 2})} más para tener Envío GRATIS.`;
-        }
-
-        const totalLista = subtotalLista + costoEnvio;
-        const totalTransf = subtotalTransf + costoEnvio;
+        const totalLista = subtotalLista;
+        const totalTransf = subtotalTransf;
         const ahorro = subtotalLista - subtotalTransf;
 
         document.getElementById('sum-subtotal-lista').innerText = `$${subtotalLista.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
-        document.getElementById('sum-envio').innerText = costoEnvio === 0 ? '¡GRATIS!' : `$${costoEnvio.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
+        document.getElementById('sum-envio').innerText = esRetiro ? 'Retiro en local' : 'Envío con cadete';
         document.getElementById('sum-total-transfer').innerText = `$${totalTransf.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
         document.getElementById('sum-total-mp').innerText = `$${totalLista.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
         document.getElementById('sum-ahorro').innerText = `$${ahorro.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
@@ -334,14 +290,9 @@
         // Calcular métricas reales para evento InitiateCheckout de Meta
         const totalItems = cart.reduce((acc, it) => acc + (it.cantidad || 1), 0);
         const contentIds = cart.map(it => it.sku || ('PROD-' + it.id_producto));
-        const selectZona = document.getElementById('cust-zona');
-        const selectedOpt = selectZona.options[selectZona.selectedIndex];
-        const costoBase = parseFloat(selectedOpt.getAttribute('data-costo') || 3000);
-        const esRetiro = selectZona.value.toLowerCase().includes('retiro');
         const subLista = cart.reduce((acc, it) => acc + (it.precio_lista_web * it.cantidad), 0);
         const subTransf = cart.reduce((acc, it) => acc + (it.precio_transferencia * it.cantidad), 0);
-        const envio = (esRetiro || subLista >= ENVIO_GRATIS_MINIMO) ? 0 : costoBase;
-        const valorCheckout = method === 'TRANSFERENCIA' ? (subTransf + envio) : (subLista + envio);
+        const valorCheckout = method === 'TRANSFERENCIA' ? subTransf : subLista;
 
         if (typeof window.cfTrackMetaEvent === 'function') {
             window.cfTrackMetaEvent('InitiateCheckout', {

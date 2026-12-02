@@ -67,26 +67,9 @@ class EcommerceService:
     @staticmethod
     def calcular_costo_envio(subtotal: Decimal, zona: str) -> Decimal:
         """
-        Cálculo del envío en Paraná y alrededores (Moto Uber / Didi):
-        - Si el subtotal supera el umbral de ENVIO_GRATIS_MINIMO: Envío GRATIS ($0.00).
-        - Retiro en local / taller: Gratis ($0.00).
-        - Alrededores (San Benito, Colonia Avellaneda, Oro Verde, San Agustín): $4.000 (o COSTO_ENVIO_ALREDEDORES).
-        - Zonas base de Paraná (Centro, Norte, Sur): $3.000 (o COSTO_ENVIO_PARANA).
+        Las opciones web son 'Envío con cadete' (a coordinar) o 'Retiro en local' sin recargo en el total.
         """
-        if subtotal >= settings.ENVIO_GRATIS_MINIMO:
-            return Decimal("0.00")
-
-        zona_normalizada = (zona or "").strip().lower()
-
-        if "retiro" in zona_normalizada:
-            return Decimal("0.00")
-
-        alrededores = ["san benito", "colonia avellaneda", "oro verde", "san agustin", "san agustín"]
-        for a in alrededores:
-            if a in zona_normalizada:
-                return settings.COSTO_ENVIO_ALREDEDORES
-
-        return settings.COSTO_ENVIO_PARANA
+        return Decimal("0.00")
 
     # =========================================================================
     # PROCESAMIENTO DE CHECKOUT CON TRANSFERENCIA
