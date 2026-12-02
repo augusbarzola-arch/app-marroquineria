@@ -382,7 +382,8 @@
 
                 // Limpiar carrito y redirigir a pantalla de pago/comprobante
                 saveCart([]);
-                window.location.href = `/tienda/pedido/${data.codigo_seguimiento}`;
+                const tokenQuery = data.tracking_token ? `?token=${encodeURIComponent(data.tracking_token)}` : '';
+                window.location.href = `/tienda/pedido/${data.codigo_seguimiento}${tokenQuery}`;
             } else if (method === 'MERCADOPAGO') {
                 const res = await fetch('/api/tienda/checkout/mercadopago', {
                     method: 'POST',

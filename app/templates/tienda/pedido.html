@@ -268,12 +268,23 @@
             statusBox.innerText = 'Subiendo comprobante...';
             statusBox.classList.remove('d-none');
 
+            const urlParams = new URLSearchParams(window.location.search);
+            const orderToken = urlParams.get('token') || "{{ tracking_token or '' }}";
+
             const formData = new FormData();
             formData.append('comprobante', fileInput.files[0]);
+            if (orderToken) {
+                formData.append('token', orderToken);
+            }
+
+            const uploadUrl = orderToken
+                ? `/api/tienda/pedidos/{{ pedido.codigo_seguimiento }}/comprobante?token=${encodeURIComponent(orderToken)}`
+                : '/api/tienda/pedidos/{{ pedido.codigo_seguimiento }}/comprobante';
 
             try {
-                const res = await fetch('/api/tienda/pedidos/{{ pedido.codigo_seguimiento }}/comprobante', {
+                const res = await fetch(uploadUrl, {
                     method: 'POST',
+                    headers: orderToken ? { 'X-Order-Token': orderToken } : {},
                     body: formData
                 });
                 const data = await res.json();
