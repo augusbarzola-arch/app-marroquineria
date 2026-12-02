@@ -11,27 +11,26 @@
         </ol>
     </nav>
 
-    <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
-        <span class="badge bg-warning text-dark align-self-start mb-2 fw-bold px-3 py-2">Logística Paraná</span>
-        <h1 class="h2 mb-3">Envíos y Retiros en Local</h1>
-        <p class="text-secondary mb-4">Entregas rápidas en el día en Paraná y zonas cercanas.</p>
+    <div class="bg-white border rounded-3 p-4 p-md-5">
+        <h1 class="h2 mb-2">Envíos y Retiros en Local</h1>
+        <p class="text-secondary mb-4">Opciones de envío a domicilio en Paraná, alrededores y retiro sin cargo en el local.</p>
 
-        <div class="list-group list-group-flush mb-4">
+        <div class="list-group list-group-flush border-top mb-4">
             <div class="list-group-item px-0 py-3">
-                <h6 class="fw-bold mb-1"><i class="bi bi-truck text-warning me-2"></i>Envíos en Paraná (Centro, Norte y Sur)</h6>
-                <p class="small text-secondary mb-0">Entregas mediante Moto Uber / Didi en la franja horaria de 14:00 a 18:00 hs. <strong>¡Gratis en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo) }}!</strong></p>
+                <h2 class="h6 fw-bold mb-1"><i class="bi bi-truck text-warning me-2"></i>Envíos en Paraná (Centro, Norte y Sur)</h2>
+                <p class="small text-secondary mb-0">Entregas mediante Moto Uber / Didi en la franja horaria de 14:00 a 18:00 hs. <strong>Gratis en compras superiores a ${{ "{:,.0f}".format(envio_gratis_minimo) }}.</strong></p>
             </div>
             <div class="list-group-item px-0 py-3">
-                <h6 class="fw-bold mb-1"><i class="bi bi-geo-alt text-warning me-2"></i>Alrededores (San Benito, Oro Verde, Colonia Avellaneda, San Agustín)</h6>
-                <p class="small text-secondary mb-0">Envíos coordinados a domicilio por mensajería express.</p>
+                <h2 class="h6 fw-bold mb-1"><i class="bi bi-geo-alt text-warning me-2"></i>Alrededores (San Benito, Oro Verde, Colonia Avellaneda, San Agustín)</h2>
+                <p class="small text-secondary mb-0">Envíos coordinados a domicilio por mensajería.</p>
             </div>
             <div class="list-group-item px-0 py-3">
-                <h6 class="fw-bold mb-1"><i class="bi bi-shop text-warning me-2"></i>Retiro en nuestro local</h6>
-                <p class="small text-secondary mb-0">Sin cargo. {{ get_store_social_config().direccion }} &mdash; {{ get_store_social_config().horarios }}.</p>
+                <h2 class="h6 fw-bold mb-1"><i class="bi bi-shop text-warning me-2"></i>Retiro en nuestro local</h2>
+                <p class="small text-secondary mb-0">Sin cargo. {{ get_store_social_config().direccion }} — {{ get_store_social_config().horarios }}.</p>
             </div>
         </div>
 
-        <a href="/tienda" class="btn btn-brand rounded-pill px-4 align-self-start">Explorar Productos</a>
+        <a href="/tienda" class="btn btn-brand rounded-pill px-4">Explorar Productos</a>
     </div>
 </div>
 {% endblock %}

@@ -18,7 +18,7 @@
     <div class="row g-4">
         <!-- Columna Izquierda: Galería de Fotos -->
         <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white p-3">
+            <div class="bg-white border rounded-3 overflow-hidden p-3">
                 <div class="main-image-container position-relative bg-light rounded-3 d-flex align-items-center justify-content-center" style="min-height: 420px; max-height: 520px; overflow: hidden;">
                     {% if producto.imagenes and producto.imagenes|length > 0 %}
                     <img id="main-product-img" src="{{ producto.imagenes[0].url_imagen }}" alt="{{ producto.nombre_producto }}" class="img-fluid" style="object-fit: contain; max-height: 500px; width: 100%;">
@@ -45,12 +45,11 @@
 
         <!-- Columna Derecha: Detalles, Variantes, Precios y Compra -->
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
-                <span class="badge bg-secondary-subtle text-secondary-emphasis border mb-2 align-self-start">{{ producto.nombre_categoria }} &bull; {{ producto.nombre_material }}</span>
-                <h3 class="fw-bold text-dark mb-1">{{ producto.nombre_producto }}</h3>
-                {% if producto.sku %}
-                <small class="text-muted d-block mb-3">SKU: {{ producto.sku }}</small>
-                {% endif %}
+            <div class="bg-white border rounded-3 p-4">
+                <h1 class="h3 fw-bold text-dark mb-1">{{ producto.nombre_producto }}</h1>
+                <div class="text-muted small mb-3">
+                    {{ producto.nombre_material }}{% if producto.sku %} — SKU: {{ producto.sku }}{% endif %}
+                </div>
 
                 <!-- Cuadro de Precios Promocionales -->
                 <div class="bg-light p-3 rounded-3 my-3 border">

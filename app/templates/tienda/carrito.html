@@ -8,15 +8,15 @@
     <div class="d-flex align-items-center justify-content-between mb-4">
         <h3 class="fw-bold mb-0"><i class="bi bi-bag me-2"></i>Tu Carrito de Compras</h3>
         <a href="/tienda" class="btn btn-sm btn-outline-secondary rounded-pill">
-            <i class="bi bi-arrow-left me-1"></i> Seguir comprando
+            Seguir comprando
         </a>
     </div>
 
     <!-- Si carrito está vacío -->
-    <div id="empty-cart-view" class="card border-0 shadow-sm rounded-4 p-5 text-center bg-white d-none">
+    <div id="empty-cart-view" class="bg-white border rounded-3 p-5 text-center d-none">
         <i class="bi bi-bag-x fs-1 text-muted opacity-50 mb-3 d-block"></i>
         <h4 class="fw-bold">Tu carrito está vacío</h4>
-        <p class="text-muted">Elegí tus productos artesanales favoritos en nuestra tienda online.</p>
+        <p class="text-muted">Agregá productos del catálogo para iniciar tu compra.</p>
         <div class="mt-2">
             <a href="/tienda" class="btn btn-brand rounded-pill px-4 py-2">Explorar Catálogo</a>
         </div>
@@ -26,7 +26,7 @@
     <div id="cart-content-view" class="row g-4">
         <!-- Columna Izquierda: Ítems del Carrito -->
         <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white mb-3">
+            <div class="bg-white border rounded-3 p-3 mb-3">
                 <div class="d-flex justify-content-between align-items-center pb-2 border-bottom mb-3">
                     <h6 class="fw-bold mb-0">Artículos seleccionados</h6>
                     <button class="btn btn-sm btn-link text-danger text-decoration-none p-0" onclick="clearFullCart()">
@@ -40,7 +40,7 @@
             </div>
 
             <!-- Datos de Entrega en Paraná -->
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="bg-white border rounded-3 p-4">
                 <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Datos para el Envío (Paraná)</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -85,7 +85,7 @@
 
         <!-- Columna Derecha: Resumen de Precios y Medios de Pago -->
         <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white sticky-top" style="top: 100px;">
+            <div class="bg-white border rounded-3 p-4 sticky-top" style="top: 100px;">
                 <h5 class="fw-bold mb-3">Resumen de Compra</h5>
 
                 <!-- Banner Envío Gratis Progress -->
@@ -201,7 +201,7 @@
                 </div>
                 <div class="flex-grow-1">
                     <div class="fw-bold small text-dark">${escapeHtml(it.nombre_producto)}</div>
-                    <div class="text-muted" style="font-size: 0.75rem;">Color: <strong>${escapeHtml(it.color)}</strong> &bull; Talle: <strong>${escapeHtml(it.tamano)}</strong></div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Color: <strong>${escapeHtml(it.color)}</strong> — Talle: <strong>${escapeHtml(it.tamano)}</strong></div>
                     <div class="d-flex align-items-baseline gap-2 mt-1">
                         <span class="price-web-old" style="font-size: 0.8rem;">$${subtotalLista.toLocaleString('es-AR', {minimumFractionDigits: 2})}</span>
                         <span class="text-success fw-bold small">$${subtotalTransf.toLocaleString('es-AR', {minimumFractionDigits: 2})} <small class="fw-normal">transf.</small></span>

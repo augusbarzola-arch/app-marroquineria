@@ -7,8 +7,8 @@
     <!-- Hero / Filtros -->
     <div class="row align-items-center mb-4 g-3">
         <div class="col-md-6">
-            <h2 class="fw-bold text-dark mb-1">Colección Artesanal</h2>
-            <p class="text-muted mb-0">Elegí calidad y diseño en cuero. Stock en tiempo real sincronizado con nuestro taller.</p>
+            <h2 class="fw-bold text-dark mb-1">Catálogo</h2>
+            <p class="text-muted mb-0">Carteras, mochilas, billeteras y accesorios de marroquinería.</p>
         </div>
         <div class="col-md-6">
             <form method="GET" action="/tienda" class="d-flex gap-2">
@@ -43,7 +43,7 @@
     <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
         {% for prod in productos %}
         <div class="col">
-            <div class="card h-100 border-0 shadow-sm rounded-3 overflow-hidden d-flex flex-column" style="transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white">
                 <a href="/tienda/producto/{{ prod.id_producto }}" class="text-decoration-none">
                     <div class="position-relative bg-light d-flex align-items-center justify-content-center" style="height: 240px; overflow: hidden;">
                         {% if prod.imagen_portada %}
@@ -119,7 +119,7 @@
     {% endif %}
 
     {% else %}
-    <div class="text-center py-5 bg-white rounded-3 shadow-sm my-4">
+    <div class="text-center py-5 bg-white border rounded-3 my-4">
         <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
         <h5 class="fw-bold">No se encontraron productos</h5>
         <p class="text-muted">Probá con otra categoría o término de búsqueda.</p>
