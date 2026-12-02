@@ -576,14 +576,14 @@ async function onBarcodeScannedSuccess(decodedText, decodedResult) {
         searchInput.value = decodedText;
     }
 
-    showScannerFeedback(`<strong>Código leído:</strong> <code>${decodedText}</code> — Buscando en catálogo...`, 'info');
+    showScannerFeedback(`Código leído: ${decodedText} — Buscando en catálogo...`, 'info');
 
     try {
         const res = await fetch(`/api/ventas/buscar-productos?query=${encodeURIComponent(decodedText)}`);
         const products = await res.json();
 
         if (!products || products.length === 0) {
-            showScannerFeedback(`Código <code>${decodedText}</code> leído, pero <strong>no coincide con ningún producto</strong> en el sistema.`, 'warning');
+            showScannerFeedback(`Código ${decodedText} leído, pero no coincide con ningún producto en el sistema.`, 'warning');
             return;
         }
 
@@ -594,7 +594,7 @@ async function onBarcodeScannedSuccess(decodedText, decodedResult) {
         const variantesDisponibles = prod.variantes.filter(v => v.stock_actual > 0);
 
         if (variantesDisponibles.length === 0) {
-            showScannerFeedback(`⚠️ <strong>${prod.nombre_producto}</strong> encontrado, pero <strong>no tiene stock</strong> disponible.`, 'danger');
+            showScannerFeedback(`⚠️ ${prod.nombre_producto} encontrado, pero no tiene stock disponible.`, 'danger');
             return;
         }
 
@@ -602,7 +602,7 @@ async function onBarcodeScannedSuccess(decodedText, decodedResult) {
         if (variantesDisponibles.length === 1) {
             const v = variantesDisponibles[0];
             addToCart(v.id_variante, prod.id_producto, prod.nombre_producto, v.nombre_color, v.nombre_tamano, prod.precio_lista, v.stock_actual);
-            showScannerFeedback(`✅ <strong>¡Agregado al carrito!</strong> ${prod.nombre_producto} (${v.nombre_color} - ${v.nombre_tamano})`, 'success');
+            showScannerFeedback(`✅ ¡Agregado al carrito! ${prod.nombre_producto} (${v.nombre_color} - ${v.nombre_tamano})`, 'success');
 
             const modoContinuo = document.getElementById('scanner-continuous-mode').checked;
             if (!modoContinuo) {
@@ -616,17 +616,25 @@ async function onBarcodeScannedSuccess(decodedText, decodedResult) {
         } 
         // Caso 2: El producto tiene múltiples variantes (colores/talles) -> Mostrar botones táctiles
         else {
-            showScannerFeedback(`📦 <strong>${prod.nombre_producto}</strong>: Seleccione variante que está vendiendo:`, 'primary');
+            showScannerFeedback(`📦 ${prod.nombre_producto}: Seleccione variante que está vendiendo:`, 'primary');
             const cont = document.getElementById('scanner-variants-container');
             const btns = document.getElementById('scanner-variants-buttons');
             cont.classList.remove('d-none');
 
-            btns.innerHTML = variantesDisponibles.map(v => `
-                <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 fw-semibold"
-                        onclick="agregarVarianteDesdeScanner(${v.id_variante}, ${prod.id_producto}, '${prod.nombre_producto.replace(/'/g, "\\'")}', '${v.nombre_color.replace(/'/g, "\\'")}', '${v.nombre_tamano.replace(/'/g, "\\'")}', ${prod.precio_lista}, ${v.stock_actual})">
-                    ${v.nombre_color} - ${v.nombre_tamano} (${v.stock_actual} disp.)
-                </button>
-            `).join('');
+            btns.textContent = '';
+            variantesDisponibles.forEach(v => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-sm btn-outline-primary py-1 px-2 fw-semibold';
+                btn.textContent = `${v.nombre_color} - ${v.nombre_tamano} (${v.stock_actual} disp.)`;
+                btn.addEventListener('click', () => {
+                    agregarVarianteDesdeScanner(
+                        v.id_variante, prod.id_producto, prod.nombre_producto,
+                        v.nombre_color, v.nombre_tamano, prod.precio_lista, v.stock_actual
+                    );
+                });
+                btns.appendChild(btn);
+            });
         }
     } catch (e) {
         showScannerFeedback(`Error al consultar producto: ${e.message}`, 'danger');
@@ -635,7 +643,7 @@ async function onBarcodeScannedSuccess(decodedText, decodedResult) {
 
 function agregarVarianteDesdeScanner(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockActual) {
     addToCart(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockActual);
-    showScannerFeedback(`✅ <strong>¡Agregado al carrito!</strong> ${nombreProducto} (${nombreColor} - ${nombreTamano})`, 'success');
+    showScannerFeedback(`✅ ¡Agregado al carrito! ${nombreProducto} (${nombreColor} - ${nombreTamano})`, 'success');
     document.getElementById('scanner-variants-container').classList.add('d-none');
 
     const modoContinuo = document.getElementById('scanner-continuous-mode').checked;
@@ -649,10 +657,10 @@ function agregarVarianteDesdeScanner(idVariante, idProducto, nombreProducto, nom
     }
 }
 
-function showScannerFeedback(htmlMessage, type = 'info') {
+function showScannerFeedback(message, type = 'info') {
     const box = document.getElementById('scanner-feedback');
     if (!box) return;
     box.className = `mt-2 p-2 rounded-2 small text-start alert alert-${type} mb-0`;
-    box.innerHTML = htmlMessage;
+    box.textContent = message;
     box.classList.remove('d-none');
 }

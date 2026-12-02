@@ -31,7 +31,7 @@ class ProductoWebResponse(BaseModel):
 
 class CheckoutTransferenciaCreate(BaseModel):
     nombre_cliente: str = Field(..., min_length=2, max_length=100)
-    email_cliente: str = Field(..., min_length=5, max_length=120)
+    email_cliente: EmailStr = Field(..., max_length=120)
     telefono_cliente: str = Field(..., min_length=6, max_length=30)
     direccion_envio: str = Field(..., min_length=5, max_length=200)
     zona_envio: str = Field(..., min_length=2, max_length=50, description="Zona de entrega en Paraná o alrededores")
@@ -41,7 +41,7 @@ class CheckoutTransferenciaCreate(BaseModel):
 
 class CheckoutMercadoPagoCreate(BaseModel):
     nombre_cliente: str = Field(..., min_length=2, max_length=100)
-    email_cliente: str = Field(..., min_length=5, max_length=120)
+    email_cliente: EmailStr = Field(..., max_length=120)
     telefono_cliente: str = Field(..., min_length=6, max_length=30)
     direccion_envio: str = Field(..., min_length=5, max_length=200)
     zona_envio: str = Field(..., min_length=2, max_length=50, description="Zona de entrega en Paraná o alrededores")

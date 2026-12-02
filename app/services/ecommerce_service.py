@@ -24,6 +24,20 @@ logger = logging.getLogger("app.services.ecommerce")
 class EcommerceService:
     """Lógica de negocio comercial, precios web, checkout, pagos y control de stock."""
 
+    @staticmethod
+    def generar_token_pedido(codigo: str) -> str:
+        """Genera un token HMAC-SHA256 firmado para acceder al seguimiento y subida de comprobante."""
+        secret = settings.ADMIN_SESSION_SECRET.strip().encode("utf-8")
+        return hmac.new(secret, f"pedido:{codigo}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+
+    @staticmethod
+    def verificar_token_pedido(codigo: str, token: Optional[str]) -> bool:
+        """Verifica de forma constante (anti timing-attack) el token HMAC del pedido."""
+        if not token:
+            return False
+        expected = EcommerceService.generar_token_pedido(codigo)
+        return hmac.compare_digest(token.strip(), expected)
+
     # =========================================================================
     # LÓGICA MATEMÁTICA DE PRECIOS Y COSTOS DE ENVÍO
     # =========================================================================
@@ -87,10 +101,39 @@ class EcommerceService:
         if not datos.items:
             raise DatabaseError("El carrito está vacío.")
 
+        # Control de idempotencia (evita duplicados por doble clic o reintento dentro de 2 min)
+        existente = EcommerceRepository.find_recent_identical_pedido(
+            email_cliente=str(datos.email_cliente),
+            telefono_cliente=datos.telefono_cliente,
+            direccion_envio=datos.direccion_envio,
+            zona_envio=datos.zona_envio,
+            metodo_pago="TRANSFERENCIA",
+            items=[{"id_variante": i.id_variante, "cantidad": i.cantidad} for i in datos.items],
+        )
+        if existente:
+            codigo_ex = existente["codigo_seguimiento"]
+            exp_ex = existente["fecha_expiracion"].strftime("%d/%m/%Y %H:%M") if existente.get("fecha_expiracion") else ""
+            return {
+                "id_pedido": existente["id_pedido"],
+                "codigo_seguimiento": codigo_ex,
+                "tracking_token": EcommerceService.generar_token_pedido(codigo_ex),
+                "total": float(existente["total"]),
+                "subtotal": float(existente["subtotal"]),
+                "costo_envio": float(existente["costo_envio"]),
+                "expira": exp_ex,
+                "idempotent": True,
+                "datos_bancarios": {
+                    "alias": settings.BANK_ALIAS,
+                    "cbu": settings.BANK_CBU,
+                    "titular": settings.BANK_TITULAR,
+                    "banco": settings.BANK_BANCO
+                }
+            }
+
         with get_db_transaction() as conn:
             cur = conn.cursor()
 
-            # 1. Validar variantes y stock disponible
+            # 1. Validar variantes y descontar stock dentro de la transacción atómica (FOR UPDATE)
             items_procesados = []
             subtotal_acumulado = Decimal("0.00")
 
@@ -108,6 +151,7 @@ class EcommerceService:
                     JOIN color col ON v.id_color = col.id_color
                     JOIN tamano tam ON v.id_tamano = tam.id_tamano
                     WHERE v.id_variante = %s
+                    FOR UPDATE OF v
                 """, (item.id_variante,))
                 row = cur.fetchone()
                 if not row:
@@ -119,6 +163,11 @@ class EcommerceService:
                         f"Stock insuficiente para '{prod_nombre} ({col_nom} - {tam_nom})'. "
                         f"Disponibles: {stock}, Solicitados: {item.cantidad}."
                     )
+
+                cur.execute(
+                    "UPDATE variante_producto SET stock_actual = stock_actual - %s WHERE id_variante = %s",
+                    (item.cantidad, id_var),
+                )
 
                 precios = EcommerceService.calcular_precios(p_base)
                 precio_cobrado = precios["precio_transferencia"]
@@ -173,6 +222,7 @@ class EcommerceService:
             return {
                 "id_pedido": id_pedido,
                 "codigo_seguimiento": codigo_seguimiento,
+                "tracking_token": EcommerceService.generar_token_pedido(codigo_seguimiento),
                 "total": float(total_final),
                 "subtotal": float(subtotal_acumulado),
                 "costo_envio": float(costo_envio),
@@ -197,6 +247,30 @@ class EcommerceService:
         if not datos.items:
             raise DatabaseError("El carrito está vacío.")
 
+        # Control de idempotencia (evita duplicados por doble clic o reintento dentro de 2 min)
+        existente = EcommerceRepository.find_recent_identical_pedido(
+            email_cliente=str(datos.email_cliente),
+            telefono_cliente=datos.telefono_cliente,
+            direccion_envio=datos.direccion_envio,
+            zona_envio=datos.zona_envio,
+            metodo_pago="MERCADOPAGO",
+            items=[{"id_variante": i.id_variante, "cantidad": i.cantidad} for i in datos.items],
+        )
+        if existente:
+            codigo_ex = existente["codigo_seguimiento"]
+            token_ex = EcommerceService.generar_token_pedido(codigo_ex)
+            fallback_url = f"/tienda/pedido/{codigo_ex}?status=mp_link&token={token_ex}"
+            return {
+                "id_pedido": existente["id_pedido"],
+                "codigo_seguimiento": codigo_ex,
+                "tracking_token": token_ex,
+                "preference_id": existente.get("mp_preference_id") or "link-mp-manual",
+                "init_point": fallback_url,
+                "sandbox_init_point": fallback_url,
+                "total": float(existente["total"]),
+                "idempotent": True,
+            }
+
         sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
 
         with get_db_transaction() as conn:
@@ -220,6 +294,7 @@ class EcommerceService:
                     JOIN color col ON v.id_color = col.id_color
                     JOIN tamano tam ON v.id_tamano = tam.id_tamano
                     WHERE v.id_variante = %s
+                    FOR UPDATE OF v
                 """, (item.id_variante,))
                 row = cur.fetchone()
                 if not row:
@@ -231,6 +306,11 @@ class EcommerceService:
                         f"Stock insuficiente para '{prod_nombre} ({col_nom} - {tam_nom})'. "
                         f"Disponibles: {stock}, Solicitados: {item.cantidad}."
                     )
+
+                cur.execute(
+                    "UPDATE variante_producto SET stock_actual = stock_actual - %s WHERE id_variante = %s",
+                    (item.cantidad, id_var),
+                )
 
                 precios = EcommerceService.calcular_precios(p_base)
                 precio_cobrado = precios["precio_lista_web"]  # Tarjeta paga lista web
@@ -268,12 +348,13 @@ class EcommerceService:
             ahora = datetime.now()
             fecha_str = ahora.strftime("%y%m%d")
             codigo_seguimiento = f"WEB-{fecha_str}-{secrets.token_hex(6).upper()}"
+            tracking_token = EcommerceService.generar_token_pedido(codigo_seguimiento)
 
             # Crear preferencia en Mercado Pago (o usar Link de Pago si no hay token Checkout Pro real)
             token_es_dummy = (not settings.MP_ACCESS_TOKEN) or settings.MP_ACCESS_TOKEN.startswith("TEST-00000000")
             if token_es_dummy:
                 mp_pref_id = "link-mp-manual"
-                init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link"
+                init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link&token={tracking_token}"
                 sandbox_init_point = init_point
             else:
                 preference_data = {
@@ -285,9 +366,9 @@ class EcommerceService:
                         "address": {"street_name": datos.direccion_envio}
                     },
                     "back_urls": {
-                        "success": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=success",
-                        "failure": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=failure",
-                        "pending": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=pending"
+                        "success": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=success&token={tracking_token}",
+                        "failure": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=failure&token={tracking_token}",
+                        "pending": f"{settings.BASE_URL}/tienda/pedido/{codigo_seguimiento}?status=pending&token={tracking_token}"
                     },
                     "auto_return": "approved",
                     "external_reference": codigo_seguimiento,
@@ -306,7 +387,7 @@ class EcommerceService:
                 except Exception as e:
                     logger.error("Error al generar preferencia en Mercado Pago: %s", e)
                     mp_pref_id = "link-mp-manual"
-                    init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link"
+                    init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link&token={tracking_token}"
                     sandbox_init_point = init_point
 
             # Guardar pedido
@@ -337,6 +418,7 @@ class EcommerceService:
             return {
                 "id_pedido": id_pedido,
                 "codigo_seguimiento": codigo_seguimiento,
+                "tracking_token": tracking_token,
                 "preference_id": mp_pref_id,
                 "init_point": init_point,
                 "sandbox_init_point": sandbox_init_point,
@@ -457,36 +539,7 @@ class EcommerceService:
             """, (id_pedido,))
             detalles = cur.fetchall()
 
-            # Bloquear y descontar stock
-            for item in detalles:
-                id_var, cant, precio_cobrado, nom_prod = item
-                cur.execute("""
-                    SELECT stock_actual 
-                    FROM variante_producto 
-                    WHERE id_variante = %s 
-                    FOR UPDATE
-                """, (id_var,))
-                row_stock = cur.fetchone()
-                if not row_stock:
-                    raise RecordNotFoundError(f"Variante #{id_var} no existe.")
-
-                stock_actual = row_stock[0]
-                if stock_actual < cant:
-                    logger.critical(
-                        "Conflicto de sobreventa en Webhook MP para %s: stock actual %s, requerido %s.",
-                        nom_prod, stock_actual, cant
-                    )
-                    # Descontamos hasta cero para no tener stock negativo si el pago ya entró
-                    nuevo_stock = max(0, stock_actual - cant)
-                else:
-                    nuevo_stock = stock_actual - cant
-
-                cur.execute("""
-                    UPDATE variante_producto
-                    SET stock_actual = %s
-                    WHERE id_variante = %s
-                """, (nuevo_stock, id_var))
-
+            # El stock ya fue descontado atómicamente al crear el pedido en checkout_mercadopago.
             # Actualizar estado de la orden web
             cur.execute("""
                 UPDATE pedido_web
@@ -571,23 +624,7 @@ class EcommerceService:
             """, (id_pedido,))
             detalles = cur.fetchall()
 
-            # Descontar stock con bloqueo FOR UPDATE
-            for item in detalles:
-                id_var, cant, precio, prod_nom, col_nom, tam_nom = item
-                cur.execute("SELECT stock_actual FROM variante_producto WHERE id_variante = %s FOR UPDATE", (id_var,))
-                row_st = cur.fetchone()
-                if not row_st:
-                    raise RecordNotFoundError(f"Variante #{id_var} no existe.")
-
-                stock_actual = row_st[0]
-                if stock_actual < cant:
-                    raise DatabaseError(
-                        f"Stock insuficiente para '{prod_nom} ({col_nom} - {tam_nom})'. "
-                        f"Disponible: {stock_actual}, Requerido: {cant}."
-                    )
-
-                cur.execute("UPDATE variante_producto SET stock_actual = stock_actual - %s WHERE id_variante = %s", (cant, id_var))
-
+            # El stock ya fue descontado atómicamente al crear el pedido en checkout_transferencia.
             # Actualizar estado a PAGADO
             cur.execute("UPDATE pedido_web SET estado = 'PAGADO' WHERE id_pedido = %s", (id_pedido,))
 
@@ -625,7 +662,7 @@ class EcommerceService:
 
     @staticmethod
     def expirar_pedidos_vencidos() -> int:
-        """Busca pedidos pendientes cuya fecha_expiracion ya pasó y los pasa a CANCELADO."""
+        """Busca pedidos pendientes vencidos, los cancela y restituye su stock reservado."""
         query = """
             UPDATE pedido_web
             SET estado = 'CANCELADO', observaciones = COALESCE(observaciones, '') || ' [Expirado automáticamente tras 24hs sin pago]'
@@ -635,12 +672,28 @@ class EcommerceService:
               AND fecha_expiracion < CURRENT_TIMESTAMP
             RETURNING id_pedido
         """
-        with get_db_cursor(commit=True) as cur:
+        with get_db_transaction() as conn:
+            cur = conn.cursor()
             cur.execute(query)
             filas = cur.fetchall()
             cant = len(filas)
             if cant > 0:
-                logger.info("Se cancelaron automáticamente %d pedidos web vencidos.", cant)
+                ids_cancelados = [f[0] for f in filas]
+                cur.execute(
+                    """
+                    UPDATE variante_producto v
+                    SET stock_actual = v.stock_actual + d.cant_total
+                    FROM (
+                        SELECT id_variante, SUM(cantidad) AS cant_total
+                        FROM detalle_pedido_web
+                        WHERE id_pedido = ANY(%s)
+                        GROUP BY id_variante
+                    ) d
+                    WHERE v.id_variante = d.id_variante
+                    """,
+                    (ids_cancelados,),
+                )
+                logger.info("Se cancelaron automáticamente %d pedidos web vencidos y se restituyó su stock.", cant)
             return cant
 
     # =========================================================================
@@ -685,3 +738,45 @@ class EcommerceService:
         except Exception as e:
             logger.error("Error al enviar notificación por correo electrónico: %s", e)
             return False
+
+    @staticmethod
+    def validar_producto_para_anuncio_meta(producto_ref: int | str) -> Dict[str, Any]:
+        """Valida stock (> 0) y obtiene precio_lista desde producto/variante_producto para anuncios Meta."""
+        base_query = """
+            SELECT
+                p.id_producto,
+                p.sku,
+                p.precio_lista,
+                COALESCE(SUM(v.stock_actual), 0) AS stock_total
+            FROM producto p
+            LEFT JOIN variante_producto v ON p.id_producto = v.id_producto
+            WHERE {where_clause}
+            GROUP BY p.id_producto, p.sku, p.precio_lista
+            LIMIT 1
+        """
+        if isinstance(producto_ref, int) and not isinstance(producto_ref, bool):
+            where_clause, params = "p.id_producto = %s", (producto_ref,)
+        else:
+            ref = str(producto_ref).strip()
+            if ref.isdigit():
+                where_clause, params = "(p.sku = %s OR p.id_producto = %s)", (ref, int(ref))
+            else:
+                where_clause, params = "p.sku = %s", (ref,)
+
+        with get_db_cursor() as cur:
+            cur.execute(base_query.format(where_clause=where_clause), params)
+            row = cur.fetchone()
+
+        if not row:
+            raise RecordNotFoundError(f"Producto no encontrado para anuncio Meta: {producto_ref}")
+
+        stock_actual = int(row["stock_total"] or 0)
+        if stock_actual <= 0:
+            raise ValueError(f"Anuncio bloqueado: el producto {row['sku'] or row['id_producto']} tiene stock 0.")
+
+        return {
+            "id_producto": row["id_producto"],
+            "sku": row["sku"],
+            "stock": stock_actual,
+            "precio": float(row["precio_lista"]),
+        }

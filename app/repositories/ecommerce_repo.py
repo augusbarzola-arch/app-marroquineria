@@ -280,3 +280,44 @@ class EcommerceRepository:
         with get_db_cursor() as cur:
             cur.execute(query, (id_evento,))
             return cur.fetchone() is not None
+
+    @staticmethod
+    def find_recent_identical_pedido(
+        email_cliente: str,
+        telefono_cliente: str,
+        direccion_envio: str,
+        zona_envio: str,
+        metodo_pago: str,
+        items: List[Dict[str, int]],
+        window_minutes: int = 2,
+    ) -> Optional[Dict[str, Any]]:
+        """Busca un pedido pendiente idéntico creado en los últimos N minutos para idempotencia de checkout."""
+        target_items = sorted((int(i["id_variante"]), int(i["cantidad"])) for i in items)
+        query = """
+            SELECT id_pedido, codigo_seguimiento, subtotal, total, costo_envio, fecha_expiracion, mp_preference_id
+            FROM pedido_web
+            WHERE estado = 'PENDIENTE_PAGO'
+              AND metodo_pago = %s
+              AND LOWER(email_cliente) = LOWER(%s)
+              AND telefono_cliente = %s
+              AND direccion_envio = %s
+              AND zona_envio = %s
+              AND fecha_creacion >= (CURRENT_TIMESTAMP - (%s || ' minutes')::interval)
+            ORDER BY fecha_creacion DESC
+            LIMIT 5
+        """
+        with get_db_cursor() as cur:
+            cur.execute(
+                query,
+                (metodo_pago, email_cliente, telefono_cliente, direccion_envio, zona_envio, str(window_minutes)),
+            )
+            candidates = cur.fetchall()
+            for cand in candidates:
+                cur.execute(
+                    "SELECT id_variante, cantidad FROM detalle_pedido_web WHERE id_pedido = %s",
+                    (cand["id_pedido"],),
+                )
+                cand_items = sorted((int(r["id_variante"]), int(r["cantidad"])) for r in cur.fetchall())
+                if cand_items == target_items:
+                    return dict(cand)
+        return None

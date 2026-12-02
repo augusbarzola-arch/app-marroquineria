@@ -6,7 +6,7 @@ import uuid
 import urllib.parse
 from typing import Optional
 from pathlib import Path
-from fastapi import APIRouter, Request, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Request, HTTPException, Query, Header, status, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from app.config import settings
@@ -116,8 +116,19 @@ def tienda_carrito(request: Request):
 
 
 @router.get("/tienda/pedido/{codigo}", response_class=HTMLResponse)
-def tienda_pedido_seguimiento(request: Request, codigo: str, status_param: Optional[str] = Query(None, alias="status")):
+def tienda_pedido_seguimiento(
+    request: Request,
+    codigo: str,
+    token: Optional[str] = Query(None, alias="token"),
+    status_param: Optional[str] = Query(None, alias="status"),
+):
     """Página de estado del pedido, datos bancarios para transferencia y subida de comprobante."""
+    if not EcommerceService.verificar_token_pedido(codigo, token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso no autorizado al pedido. Token inválido o faltante.",
+        )
+
     pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
     if not pedido:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
@@ -140,7 +151,8 @@ def tienda_pedido_seguimiento(request: Request, codigo: str, status_param: Optio
             "bank_banco": settings.BANK_BANCO,
             "whatsapp_numero": settings.WHATSAPP_NUMERO,
             "whatsapp_url": whatsapp_url,
-            "mp_payment_link": (settings.MP_PAYMENT_LINK or "").strip()
+            "mp_payment_link": (settings.MP_PAYMENT_LINK or "").strip(),
+            "tracking_token": token,
         }
     )
 
@@ -295,8 +307,20 @@ def api_checkout_mercadopago(datos: CheckoutMercadoPagoCreate):
 
 
 @router.post("/api/tienda/pedidos/{codigo}/comprobante")
-async def api_subir_comprobante(codigo: str, comprobante: UploadFile = File(...)):
-    """Permite al cliente subir la foto o PDF del comprobante validando magic bytes."""
+async def api_subir_comprobante(
+    codigo: str,
+    comprobante: UploadFile = File(...),
+    token: Optional[str] = Query(None, alias="token"),
+    x_order_token: Optional[str] = Header(None, alias="X-Order-Token"),
+    token_form: Optional[str] = Form(None, alias="token"),
+):
+    """Permite al cliente subir la foto o PDF del comprobante validando token HMAC y magic bytes."""
+    if not EcommerceService.verificar_token_pedido(codigo, token or x_order_token or token_form):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acceso no autorizado al pedido. Token inválido o faltante.",
+        )
+
     pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
     if not pedido:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")

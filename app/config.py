@@ -2,6 +2,7 @@ import os
 from decimal import Decimal
 from typing import Optional
 from pathlib import Path
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,7 +19,7 @@ class Settings(BaseSettings):
     DB_PORT: int = 5432
     DB_NAME: str = "marroquineria"
     DB_USER: str = "postgres"
-    DB_PASSWORD: str = "postgres"
+    DB_PASSWORD: str = ""
     DB_MIN_CONN: int = 1
     DB_MAX_CONN: int = 10
 
@@ -34,14 +35,14 @@ class Settings(BaseSettings):
     LOG_FILE: str = "logs/app.log"
 
     # Mercado Pago
-    MP_ACCESS_TOKEN: str = "TEST-0000000000000000-000000-00000000000000000000000000000000-000000000"
+    MP_ACCESS_TOKEN: str = ""
     MP_WEBHOOK_SECRET: str = ""
     MP_PAYMENT_LINK: str = ""
 
-    # Seguridad Panel Admin / POS (se activa automáticamente al definir ADMIN_PASSWORD en entorno)
+    # Seguridad Panel Admin / POS (obligatorios en entorno; fail-closed al iniciar)
     ADMIN_USER: str = "admin"
-    ADMIN_PASSWORD: str = ""
-    ADMIN_SESSION_SECRET: str = ""
+    ADMIN_PASSWORD: str
+    ADMIN_SESSION_SECRET: str
 
     # Datos bancarios para transferencias
     BANK_ALIAS: str = "marroquineria.parana"
@@ -83,6 +84,15 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @model_validator(mode="after")
+    def _validate_required_security_secrets(self) -> "Settings":
+        """Falla al iniciar (fail-closed) si faltan secretos obligatorios de autenticación."""
+        if not (self.ADMIN_PASSWORD or "").strip():
+            raise ValueError("ADMIN_PASSWORD debe estar definido en el entorno (hash bcrypt).")
+        if not (self.ADMIN_SESSION_SECRET or "").strip():
+            raise ValueError("ADMIN_SESSION_SECRET debe estar definido en el entorno.")
+        return self
 
     @property
     def server_port(self) -> int:

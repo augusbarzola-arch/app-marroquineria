@@ -9,6 +9,7 @@ import hmac
 import hashlib
 import secrets
 import time
+import bcrypt
 from typing import Optional, Dict, Tuple
 from pathlib import Path
 from fastapi import UploadFile, HTTPException, Request
@@ -33,17 +34,20 @@ MAX_LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 300  # 5 minutos
 
 SESSION_COOKIE_NAME = "cyf_admin_session"
-_EPHEMERAL_FALLBACK_SECRET = secrets.token_hex(32)
 
 
 def _session_secret() -> bytes:
-    secret = (settings.ADMIN_SESSION_SECRET or settings.ADMIN_PASSWORD or _EPHEMERAL_FALLBACK_SECRET).strip()
+    secret = (settings.ADMIN_SESSION_SECRET or "").strip()
+    if not secret:
+        raise RuntimeError("ADMIN_SESSION_SECRET no está configurado en el entorno.")
     return secret.encode("utf-8")
 
 
 def admin_auth_enabled() -> bool:
-    """Retorna True si se configuró una contraseña de administrador en las variables de entorno."""
-    return bool((settings.ADMIN_PASSWORD or "").strip())
+    """Retorna True (fail-closed): exige ADMIN_PASSWORD configurado en entorno."""
+    if not (settings.ADMIN_PASSWORD or "").strip():
+        raise RuntimeError("ADMIN_PASSWORD no está configurado en el entorno.")
+    return True
 
 
 def is_public_path(path: str) -> bool:
@@ -82,11 +86,14 @@ def verify_session_token(token: Optional[str]) -> Optional[str]:
 
 def verify_admin_credentials(username: str, password: str) -> bool:
     expected_user = (settings.ADMIN_USER or "admin").strip()
-    expected_pass = (settings.ADMIN_PASSWORD or "").strip()
-    if not expected_pass:
-        return False
+    expected_hash = (settings.ADMIN_PASSWORD or "").strip()
+    if not expected_hash:
+        raise RuntimeError("ADMIN_PASSWORD no está configurado en el entorno.")
     user_ok = hmac.compare_digest(username.strip().encode("utf-8"), expected_user.encode("utf-8"))
-    pass_ok = hmac.compare_digest(password.encode("utf-8"), expected_pass.encode("utf-8"))
+    try:
+        pass_ok = bcrypt.checkpw(password.encode("utf-8"), expected_hash.encode("utf-8"))
+    except ValueError:
+        pass_ok = False
     return user_ok and pass_ok
 
 

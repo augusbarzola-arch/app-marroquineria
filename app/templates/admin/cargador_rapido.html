@@ -312,7 +312,17 @@
             const res = await resp.json();
             if (res.exists) {
                 skuDuplicado = true;
-                alertEl.innerHTML = `<i class="bi bi-exclamation-octagon-fill me-1"></i> ¡Atención! El SKU <code>${res.sku}</code> ya existe en "${res.nombre_producto}" (#${res.id_producto}).`;
+                alertEl.textContent = "";
+                const iconEl = document.createElement("i");
+                iconEl.className = "bi bi-exclamation-octagon-fill me-1";
+                const codeEl = document.createElement("code");
+                codeEl.textContent = res.sku || "";
+                alertEl.append(
+                    iconEl,
+                    " ¡Atención! El SKU ",
+                    codeEl,
+                    ` ya existe en "${res.nombre_producto || ""}" (#${res.id_producto || ""}).`
+                );
                 alertEl.classList.remove("d-none");
                 return true;
             } else {
@@ -391,7 +401,7 @@
     function mostrarAlertaScrape(msg, tipo) {
         const alertBox = document.getElementById("scrape-alert");
         alertBox.className = `alert alert-${tipo} py-2 px-3 small mt-2 mb-0`;
-        alertBox.innerHTML = msg;
+        alertBox.textContent = msg;
         alertBox.classList.remove("d-none");
     }
 

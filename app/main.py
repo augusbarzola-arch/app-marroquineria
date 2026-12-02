@@ -1,3 +1,4 @@
+import html
 import logging
 from logging.handlers import RotatingFileHandler
 from contextlib import asynccontextmanager
@@ -95,6 +96,18 @@ async def security_and_admin_guard(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://connect.facebook.net https://unpkg.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
+        "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
+        "img-src 'self' data: blob: https:; "
+        "connect-src 'self' https://www.facebook.com https://connect.facebook.net https://api.mercadopago.com; "
+        "frame-ancestors 'self';"
+    )
+    response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), payment=(self), camera=(self)")
     return response
 
 
@@ -131,7 +144,7 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
         value=token,
         httponly=True,
         samesite="lax",
-        secure=settings.BASE_URL.startswith("https://"),
+        secure=True,
         max_age=86400 * 7,
     )
     return resp
@@ -170,7 +183,7 @@ def health_check():
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """Manejo de errores para devolver JSON a peticiones API/AJAX y HTML en vistas."""
+    """Manejo de errores: oculta detalles internos en producción y escapa HTML en modo debug."""
     import traceback
     logger.exception("Error procesando solicitud en %s: %s", request.url.path, exc)
 
@@ -181,14 +194,32 @@ async def global_exception_handler(request: Request, exc: Exception):
         or "application/json" in accept_header
     )
     if wants_json:
-        from fastapi.responses import JSONResponse
+        detail_msg = f"Error interno del servidor: {str(exc)}" if settings.DEBUG else "Error interno del servidor"
         return JSONResponse(
             status_code=500,
-            content={"detail": f"Error interno del servidor: {str(exc)}"}
+            content={"detail": detail_msg}
         )
 
-    from fastapi.responses import HTMLResponse
-    tb = traceback.format_exc()
+    if not settings.DEBUG:
+        return HTMLResponse(
+            content="""
+            <!DOCTYPE html>
+            <html lang="es">
+            <head><meta charset="utf-8"><title>Error del Servidor</title></head>
+            <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7fafc; padding: 40px 20px;">
+                <div style="max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-left: 5px solid #e53e3e;">
+                    <h3 style="color: #9b2c2c; margin-top: 0;">Error interno del servidor (500)</h3>
+                    <p style="color: #4a5568; margin-bottom: 0;">Ocurrió un error inesperado al procesar la solicitud. Por favor, intentá nuevamente más tarde.</p>
+                </div>
+            </body>
+            </html>
+            """,
+            status_code=500
+        )
+
+    safe_path = html.escape(str(request.url.path))
+    safe_exc = html.escape(str(exc))
+    safe_tb = html.escape(traceback.format_exc())
     return HTMLResponse(
         content=f"""
         <!DOCTYPE html>
@@ -197,11 +228,11 @@ async def global_exception_handler(request: Request, exc: Exception):
         <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f7fafc; padding: 40px 20px;">
             <div style="max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-left: 5px solid #e53e3e;">
                 <h3 style="color: #9b2c2c; margin-top: 0;">Error interno en el servidor (500)</h3>
-                <p><strong>Ruta:</strong> <code>{request.url.path}</code></p>
-                <p><strong>Mensaje:</strong> <span style="color: #c53030; font-weight: 600;">{str(exc)}</span></p>
+                <p><strong>Ruta:</strong> <code>{safe_path}</code></p>
+                <p><strong>Mensaje:</strong> <span style="color: #c53030; font-weight: 600;">{safe_exc}</span></p>
                 <details style="margin-top: 20px;" open>
                     <summary style="cursor: pointer; color: #4a5568; font-weight: 500;">Detalle técnico (Traceback):</summary>
-                    <pre style="background: #2d3748; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 12px; margin-top: 10px; line-height: 1.4;">{tb}</pre>
+                    <pre style="background: #2d3748; color: #e2e8f0; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 12px; margin-top: 10px; line-height: 1.4;">{safe_tb}</pre>
                 </details>
             </div>
         </body>
