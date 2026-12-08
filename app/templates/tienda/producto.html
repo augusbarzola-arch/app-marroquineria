@@ -4,14 +4,36 @@
 
 {% block title %}{{ producto.nombre_producto }}{% endblock %}
 
+{% block head_extra %}
+<style>
+    .main-image-container {
+        min-height: 260px;
+        max-height: 380px;
+        overflow: hidden;
+    }
+    .main-image-container img {
+        max-height: 360px;
+    }
+    @media (min-width: 768px) {
+        .main-image-container {
+            min-height: 420px;
+            max-height: 520px;
+        }
+        .main-image-container img {
+            max-height: 500px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container py-2">
     <!-- Breadcrumb -->
-    <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb small">
+    <nav aria-label="breadcrumb" class="mb-3 mb-md-4">
+        <ol class="breadcrumb small flex-wrap">
             <li class="breadcrumb-item"><a href="/tienda" class="text-decoration-none text-muted">Tienda</a></li>
             <li class="breadcrumb-item"><a href="/tienda?categoria={{ producto.id_categoria }}" class="text-decoration-none text-muted">{{ producto.nombre_categoria }}</a></li>
-            <li class="breadcrumb-item active text-dark" aria-current="page">{{ producto.nombre_producto }}</li>
+            <li class="breadcrumb-item active text-dark text-truncate" style="max-width: 220px;" aria-current="page">{{ producto.nombre_producto }}</li>
         </ol>
     </nav>
 
@@ -19,9 +41,9 @@
         <!-- Columna Izquierda: Galería de Fotos -->
         <div class="col-lg-7">
             <div class="bg-white border rounded-3 overflow-hidden p-3">
-                <div class="main-image-container position-relative bg-light rounded-3 d-flex align-items-center justify-content-center" style="min-height: 420px; max-height: 520px; overflow: hidden;">
+                <div class="main-image-container position-relative bg-light rounded-3 d-flex align-items-center justify-content-center">
                     {% if producto.imagenes and producto.imagenes|length > 0 %}
-                    <img id="main-product-img" src="{{ producto.imagenes[0].url_imagen }}" alt="{{ producto.nombre_producto }}" class="img-fluid" style="object-fit: contain; max-height: 500px; width: 100%;">
+                    <img id="main-product-img" src="{{ producto.imagenes[0].url_imagen }}" alt="{{ producto.nombre_producto }}" class="img-fluid" style="object-fit: contain; width: 100%;">
                     {% else %}
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-bag-check fs-1 text-secondary opacity-50"></i>
@@ -45,7 +67,7 @@
 
         <!-- Columna Derecha: Detalles, Variantes, Precios y Compra -->
         <div class="col-lg-5">
-            <div class="bg-white border rounded-3 p-4">
+            <div class="bg-white border rounded-3 p-3 p-md-4">
                 <h1 class="h3 fw-bold text-dark mb-1">{{ producto.nombre_producto }}</h1>
                 <div class="text-muted small mb-3">
                     {{ producto.nombre_material }}{% if producto.sku %} — SKU: {{ producto.sku }}{% endif %}
@@ -57,7 +79,7 @@
                         <span class="text-muted small">Precio de Lista (Tarjetas / Mercado Pago):</span>
                         <span class="price-web-old fw-semibold">${{ "{:,.2f}".format(producto.precios.precio_lista_web) }}</span>
                     </div>
-                    <div class="d-flex align-items-baseline justify-content-between">
+                    <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2">
                         <div>
                             <span class="price-transfer">${{ "{:,.2f}".format(producto.precios.precio_transferencia) }}</span>
                             <span class="badge-discount ms-1">20% OFF</span>
@@ -107,7 +129,7 @@
 
                 <!-- Selector de Cantidad y Botón Comprar -->
                 <div class="row g-2 align-items-center mb-3">
-                    <div class="col-4">
+                    <div class="col-5 col-sm-4">
                         <label class="form-label small text-muted mb-1">Cantidad:</label>
                         <div class="input-group input-group-sm">
                             <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(-1)">-</button>
@@ -115,7 +137,7 @@
                             <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(1)">+</button>
                         </div>
                     </div>
-                    <div class="col-8 pt-3">
+                    <div class="col-7 col-sm-8 pt-3">
                         <button type="button" id="btn-add-cart" class="btn btn-brand w-100 py-2 rounded-pill shadow-sm" onclick="addToCart()">
                             <i class="bi bi-bag-plus me-1"></i> Agregar al Carrito
                         </button>

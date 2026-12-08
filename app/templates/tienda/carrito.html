@@ -5,8 +5,8 @@
 
 {% block content %}
 <div class="container py-2">
-    <div class="d-flex align-items-center justify-content-between mb-4">
-        <h3 class="fw-bold mb-0"><i class="bi bi-bag me-2"></i>Tu Carrito de Compras</h3>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 mb-md-4">
+        <h3 class="h4 h3-md fw-bold mb-0"><i class="bi bi-bag me-2"></i>Tu Carrito de Compras</h3>
         <a href="/tienda" class="btn btn-sm btn-outline-secondary rounded-pill">
             Seguir comprando
         </a>
@@ -40,7 +40,7 @@
             </div>
 
             <!-- Datos de Entrega en Paraná -->
-            <div class="bg-white border rounded-3 p-4">
+            <div class="bg-white border rounded-3 p-3 p-md-4">
                 <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Datos para el Envío (Paraná)</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
@@ -79,7 +79,7 @@
 
         <!-- Columna Derecha: Resumen de Precios y Medios de Pago -->
         <div class="col-lg-5">
-            <div class="bg-white border rounded-3 p-4 sticky-top" style="top: 100px;">
+            <div class="bg-white border rounded-3 p-3 p-md-4 sticky-lg-card">
                 <h5 class="fw-bold mb-3">Resumen de Compra</h5>
 
                 <!-- Subtotales -->
@@ -176,20 +176,20 @@
             const subtotalTransf = it.precio_transferencia * it.cantidad;
 
             const div = document.createElement('div');
-            div.className = 'd-flex align-items-center gap-3 p-2 border rounded-3 bg-light';
+            div.className = 'd-flex flex-wrap flex-sm-nowrap align-items-center gap-2 gap-sm-3 p-2 border rounded-3 bg-light';
             div.innerHTML = `
-                <div style="width: 65px; height: 65px; flex-shrink: 0;" class="bg-white rounded-2 overflow-hidden border d-flex align-items-center justify-content-center">
+                <div style="width: 60px; height: 60px; flex-shrink: 0;" class="bg-white rounded-2 overflow-hidden border d-flex align-items-center justify-content-center">
                     ${it.imagen ? `<img src="${escapeHtml(it.imagen)}" class="w-100 h-100" style="object-fit: cover;">` : `<i class="bi bi-bag text-muted fs-4"></i>`}
                 </div>
-                <div class="flex-grow-1">
-                    <div class="fw-bold small text-dark">${escapeHtml(it.nombre_producto)}</div>
+                <div class="flex-grow-1" style="min-width: 0;">
+                    <div class="fw-bold small text-dark text-truncate">${escapeHtml(it.nombre_producto)}</div>
                     <div class="text-muted" style="font-size: 0.75rem;">Color: <strong>${escapeHtml(it.color)}</strong> — Talle: <strong>${escapeHtml(it.tamano)}</strong></div>
                     <div class="d-flex align-items-baseline gap-2 mt-1">
                         <span class="price-web-old" style="font-size: 0.8rem;">$${subtotalLista.toLocaleString('es-AR', {minimumFractionDigits: 2})}</span>
                         <span class="text-success fw-bold small">$${subtotalTransf.toLocaleString('es-AR', {minimumFractionDigits: 2})} <small class="fw-normal">transf.</small></span>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 ms-auto">
                     <div class="input-group input-group-sm" style="width: 90px;">
                         <button class="btn btn-outline-secondary px-2" type="button" onclick="changeItemQty(${idx}, -1)">-</button>
                         <span class="form-control text-center px-1 fw-bold">${it.cantidad}</span>

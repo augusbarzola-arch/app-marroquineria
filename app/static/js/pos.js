@@ -217,6 +217,7 @@ function renderCart() {
     const emptyMsg = document.getElementById('pos-cart-empty');
     const cartTable = document.getElementById('pos-cart-table');
     const btnConfirm = document.getElementById('btn-confirm-sale');
+    const mobileBar = document.getElementById('pos-mobile-bar');
 
     if (!tbody) return;
 
@@ -224,6 +225,7 @@ function renderCart() {
         emptyMsg.classList.remove('d-none');
         cartTable.classList.add('d-none');
         btnConfirm.disabled = true;
+        if (mobileBar) mobileBar.classList.add('d-none');
         updateTotals(0, 0);
         return;
     }
@@ -231,6 +233,7 @@ function renderCart() {
     emptyMsg.classList.add('d-none');
     cartTable.classList.remove('d-none');
     btnConfirm.disabled = false;
+    if (mobileBar) mobileBar.classList.remove('d-none');
 
     let subtotalLista = 0;
 
@@ -241,11 +244,11 @@ function renderCart() {
         return `
             <tr>
                 <td>
-                    <strong class="d-block">${item.nombre_producto}</strong>
-                    <small class="text-secondary">${item.nombre_color} | ${item.nombre_tamano}</small>
+                    <strong class="d-block">${escapeHtml(item.nombre_producto)}</strong>
+                    <small class="text-secondary">${escapeHtml(item.nombre_color)} | ${escapeHtml(item.nombre_tamano)}</small>
                 </td>
-                <td class="text-end text-muted">$${item.precio_lista.toFixed(2)}</td>
-                <td style="width: 120px;">
+                <td class="text-end text-muted d-none d-sm-table-cell">$${item.precio_lista.toFixed(2)}</td>
+                <td style="width: 104px;">
                     <div class="input-group input-group-sm">
                         <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${item.id_variante}, ${item.cantidad - 1})">-</button>
                         <input type="number" min="1" max="${item.stock_disponible}" class="form-control text-center px-1" value="${item.cantidad}" onchange="updateQuantity(${item.id_variante}, this.value)">
@@ -298,6 +301,15 @@ function updateTotals(subtotalLista) {
     }
 
     totalEl.textContent = `$${totalFinal.toFixed(2)}`;
+
+    const mobileItemsEl = document.getElementById('pos-mobile-items');
+    const mobileTotalEl = document.getElementById('pos-mobile-total');
+    if (mobileItemsEl) {
+        mobileItemsEl.textContent = cart.reduce((acc, i) => acc + i.cantidad, 0);
+    }
+    if (mobileTotalEl) {
+        mobileTotalEl.textContent = `$${totalFinal.toFixed(2)}`;
+    }
 }
 
 function escapeHtml(text) {
@@ -509,7 +521,10 @@ async function iniciarCamaraScanner(cameraId = null) {
 
         const config = {
             fps: 15,
-            qrbox: { width: 260, height: 160 },
+            qrbox: (viewfinderWidth, viewfinderHeight) => ({
+                width: Math.min(260, Math.max(160, Math.floor(viewfinderWidth * 0.82))),
+                height: Math.min(160, Math.max(100, Math.floor(viewfinderHeight * 0.55)))
+            }),
             aspectRatio: 1.333333,
             formatsToSupport: [
                 Html5QrcodeSupportedFormats.EAN_13,

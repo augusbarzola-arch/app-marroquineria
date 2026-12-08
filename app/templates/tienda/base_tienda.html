@@ -43,6 +43,20 @@
         html, body {
             overflow-x: clip;
         }
+        .no-scrollbar {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        @media (min-width: 992px) {
+            .sticky-lg-card {
+                position: sticky;
+                top: 96px;
+            }
+        }
         body {
             font-family: var(--font-body);
             background-color: var(--cf-bg);
@@ -429,7 +443,7 @@
     </header>
 
     <!-- Contenido Principal -->
-    <main class="py-4">
+    <main class="py-3 py-md-4">
         {% block content %}{% endblock %}
     </main>
 
@@ -530,7 +544,20 @@
                 }
             });
         }
-        document.addEventListener('DOMContentLoaded', updateCartCounter);
+        document.addEventListener('DOMContentLoaded', () => {
+            updateCartCounter();
+            const navCollapseEl = document.getElementById('tiendaNavbarCollapse');
+            if (navCollapseEl && typeof bootstrap !== 'undefined') {
+                navCollapseEl.querySelectorAll('a').forEach(link => {
+                    link.addEventListener('click', () => {
+                        const bsCollapse = bootstrap.Collapse.getInstance(navCollapseEl);
+                        if (bsCollapse && window.innerWidth < 992) {
+                            bsCollapse.hide();
+                        }
+                    });
+                });
+            }
+        });
     </script>
     {% block scripts %}{% endblock %}
 </body>

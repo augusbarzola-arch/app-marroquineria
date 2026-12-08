@@ -66,12 +66,20 @@
 }
 
 /* Tipografía y Cuerpo General */
+html, body {
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+.min-w-0 {
+    min-width: 0 !important;
+}
+
 body {
     min-height: 100vh;
     font-family: var(--font-sans);
     background-color: var(--bg-main);
     color: var(--text-primary);
-    overflow-x: hidden;
     letter-spacing: -0.01em;
 }
 
@@ -88,18 +96,27 @@ body {
    ========================================================================== */
 #sidebar {
     width: var(--sidebar-width);
-    min-height: 100vh;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
     background-color: var(--sidebar-bg);
     color: var(--sidebar-color);
     position: fixed;
     top: 0;
     left: 0;
     z-index: 1040;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.28s ease;
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-right: 1px solid var(--sidebar-border);
     box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25);
+}
+
+#sidebar .brand-wrapper {
+    border-bottom: 1px solid var(--sidebar-border);
 }
 
 #sidebar .brand {
@@ -110,9 +127,32 @@ body {
     font-size: 1.15rem;
     font-weight: 700;
     color: #ffffff;
-    border-bottom: 1px solid var(--sidebar-border);
+    border-bottom: none;
     text-decoration: none;
     letter-spacing: -0.02em;
+}
+
+.sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    z-index: 1035;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.sidebar-backdrop.show {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+body.sidebar-open {
+    overflow: hidden;
 }
 
 #sidebar .brand i {
@@ -555,17 +595,50 @@ body {
 }
 
 /* ==========================================================================
-   Responsive móvil
+   Responsive móvil y POS
    ========================================================================== */
+.pos-panel-scroll {
+    max-height: calc(100vh - 250px);
+}
+
 @media (max-width: 991.98px) {
     #sidebar {
-        margin-left: calc(-1 * var(--sidebar-width));
+        margin-left: 0;
+        transform: translateX(-100%);
+        will-change: transform;
+        background-color: rgba(13, 17, 23, 0.97);
+    }
+    [data-bs-theme="light"] #sidebar {
+        background-color: #1e293b;
     }
     #sidebar.show {
-        margin-left: 0;
+        transform: translateX(0);
     }
     #main-wrapper {
         margin-left: 0;
+        width: 100%;
+        min-width: 0;
+    }
+    .pos-panel-scroll {
+        max-height: 50vh;
+    }
+}
+
+@media (max-width: 767.98px) {
+    #top-header {
+        padding: 0 0.75rem;
+    }
+    #page-content {
+        padding: 0.85rem;
+    }
+    .toast-container-top {
+        right: 12px;
+        left: 12px;
+        max-width: calc(100vw - 24px);
+    }
+    #page-content > .container-fluid > .d-flex.justify-content-between:first-child {
+        flex-wrap: wrap;
+        gap: 0.6rem;
     }
 }
 

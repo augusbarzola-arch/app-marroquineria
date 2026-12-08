@@ -27,10 +27,15 @@
 <body>
     <!-- Sidebar Fija -->
     <aside id="sidebar">
-        <a href="/dashboard" class="brand d-flex align-items-center">
-            <img src="/static/img/logo.jpg" alt="Logo" class="rounded shadow-sm me-2" style="height: 36px; width: 36px; object-fit: cover;">
-            <span class="fw-bold">C&F Multitienda</span>
-        </a>
+        <div class="d-flex align-items-center justify-content-between brand-wrapper">
+            <a href="/dashboard" class="brand d-flex align-items-center flex-grow-1 min-w-0">
+                <img src="/static/img/logo.jpg" alt="Logo" class="rounded shadow-sm me-2 flex-shrink-0" style="height: 36px; width: 36px; object-fit: cover;">
+                <span class="fw-bold text-truncate">C&F Multitienda</span>
+            </a>
+            <button type="button" class="btn btn-link text-light d-lg-none p-2 me-2 text-decoration-none" id="sidebar-close" aria-label="Cerrar menú">
+                <i class="bi bi-x-lg fs-5"></i>
+            </button>
+        </div>
 
         <div class="py-3">
             <ul class="nav flex-column">
@@ -122,21 +127,24 @@
         </div>
     </aside>
 
+    <!-- Backdrop móvil para cerrar la sidebar -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
     <!-- Contenido Principal -->
     <div id="main-wrapper">
         <!-- Header Superior Fijo -->
         <header id="top-header">
-            <div class="d-flex align-items-center gap-3">
-                <button class="btn btn-outline-secondary d-lg-none btn-sm" id="sidebar-toggle" aria-label="Menu">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <button type="button" class="btn btn-outline-secondary d-lg-none btn-sm flex-shrink-0 d-flex align-items-center justify-content-center" id="sidebar-toggle" aria-label="Menú" aria-controls="sidebar" aria-expanded="false" style="min-width: 40px; min-height: 40px;">
                     <i class="bi bi-list fs-5"></i>
                 </button>
-                <div class="d-flex align-items-center gap-2">
-                    <img src="/static/img/logo.jpg" alt="Logo" class="rounded" style="height: 32px; width: 32px; object-fit: cover;">
-                    <h5 class="mb-0 text-truncate fw-bold">C&F Multitienda</h5>
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <img src="/static/img/logo.jpg" alt="Logo" class="rounded flex-shrink-0" style="height: 32px; width: 32px; object-fit: cover;">
+                    <h5 class="mb-0 text-truncate fw-bold fs-6 fs-sm-5">C&F Multitienda</h5>
                 </div>
             </div>
 
-            <div class="ms-auto d-flex align-items-center gap-3">
+            <div class="ms-auto d-flex align-items-center gap-2 gap-md-3 flex-shrink-0">
                 <!-- Fecha actual -->
                 <div class="text-body-secondary small d-none d-md-flex align-items-center gap-1">
                     <i class="bi bi-calendar3"></i>
@@ -152,7 +160,7 @@
                 <!-- Acceso Rápido Nueva Venta (F2) -->
                 <a href="/ventas/pos" class="btn btn-sm btn-primary d-flex align-items-center gap-2">
                     <i class="bi bi-plus-circle"></i>
-                    <span>Nueva Venta</span>
+                    <span class="d-none d-sm-inline">Nueva Venta</span>
                     <span class="badge bg-primary-subtle text-primary border d-none d-sm-inline">F2</span>
                 </a>
                 {% if admin_auth_enabled() %}
@@ -207,14 +215,71 @@
                 dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
             }
 
-            // Toggle sidebar en pantallas móviles
+            // Drawer sidebar en pantallas móviles
             const sbToggle = document.getElementById('sidebar-toggle');
+            const sbClose = document.getElementById('sidebar-close');
+            const sbBackdrop = document.getElementById('sidebar-backdrop');
             const sb = document.getElementById('sidebar');
+
+            function openSidebar() {
+                if (!sb) return;
+                sb.classList.add('show');
+                if (sbBackdrop) sbBackdrop.classList.add('show');
+                document.body.classList.add('sidebar-open');
+                if (sbToggle) sbToggle.setAttribute('aria-expanded', 'true');
+            }
+
+            function closeSidebar() {
+                if (!sb) return;
+                sb.classList.remove('show');
+                if (sbBackdrop) sbBackdrop.classList.remove('show');
+                document.body.classList.remove('sidebar-open');
+                if (sbToggle) sbToggle.setAttribute('aria-expanded', 'false');
+            }
+
+            function toggleSidebar(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                if (sb && sb.classList.contains('show')) {
+                    closeSidebar();
+                } else {
+                    openSidebar();
+                }
+            }
+
             if (sbToggle && sb) {
-                sbToggle.addEventListener('click', () => {
-                    sb.classList.toggle('show');
+                sbToggle.addEventListener('click', toggleSidebar);
+            }
+            if (sbClose) {
+                sbClose.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    closeSidebar();
                 });
             }
+            if (sbBackdrop) {
+                sbBackdrop.addEventListener('click', closeSidebar);
+            }
+            if (sb) {
+                sb.querySelectorAll('a.nav-link').forEach((link) => {
+                    link.addEventListener('click', () => {
+                        if (!link.hasAttribute('data-bs-toggle') && window.innerWidth < 992) {
+                            closeSidebar();
+                        }
+                    });
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && sb && sb.classList.contains('show')) {
+                    closeSidebar();
+                }
+            });
+            window.addEventListener('resize', () => {
+                if (window.innerWidth >= 992 && sb && sb.classList.contains('show')) {
+                    closeSidebar();
+                }
+            });
         })();
     </script>
     {% block scripts_extra %}{% endblock %}

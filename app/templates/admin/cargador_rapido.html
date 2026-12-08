@@ -3,7 +3,7 @@
 {% block title %}Cargador Rápido de Artículos{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4 py-3">
+<div class="container-fluid px-1 px-md-3 py-2 py-md-3">
     <!-- Encabezado -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
@@ -15,7 +15,7 @@
                 Importa datos y fotos directamente pegando el enlace de tus proveedores o carga productos nuevos en segundos para el POS y la Tienda Online.
             </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <a href="/productos" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Volver a Productos
             </a>
@@ -37,14 +37,16 @@
                     <p class="text-secondary small mb-0">Pega el link de UVA, Lesedife, Celeste y Blanca o similar.</p>
                 </div>
                 <div class="col-lg-9">
-                    <div class="input-group input-group-lg shadow-sm">
-                        <span class="input-group-text bg-body border-end-0">
-                            <i class="bi bi-link-45deg fs-4 text-primary"></i>
-                        </span>
-                        <input type="url" id="input-supplier-url" class="form-control border-start-0" 
-                               placeholder="Ej: https://www.marroquineriauva.com.ar/productos/mochila-ejecutiva-cod-510270026/"
-                               autocomplete="off">
-                        <button class="btn btn-warning fw-bold px-4 d-flex align-items-center gap-2" type="button" id="btn-scrape" onclick="ejecutarScraping()">
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <div class="input-group input-group-lg shadow-sm flex-grow-1">
+                            <span class="input-group-text bg-body border-end-0">
+                                <i class="bi bi-link-45deg fs-4 text-primary"></i>
+                            </span>
+                            <input type="url" id="input-supplier-url" class="form-control border-start-0" 
+                                   placeholder="Ej: https://www.marroquineriauva.com.ar/productos/mochila-ejecutiva-cod-510270026/"
+                                   autocomplete="off">
+                        </div>
+                        <button class="btn btn-warning btn-lg fw-bold px-4 d-flex align-items-center justify-content-center gap-2 flex-shrink-0 shadow-sm" type="button" id="btn-scrape" onclick="ejecutarScraping()">
                             <span id="spinner-scrape" class="spinner-border spinner-border-sm d-none" role="status"></span>
                             <i class="bi bi-lightning-fill" id="icon-scrape"></i>
                             <span id="text-scrape">Extraer Datos y Fotos</span>
@@ -175,7 +177,7 @@
                             Define las combinaciones de color y talle que recibiste del proveedor para controlar el stock en el Punto de Venta (POS) y la Tienda Web.
                         </p>
                         <div class="table-responsive">
-                            <table class="table table-hover align-middle mb-0" id="tabla-variantes">
+                            <table class="table table-hover align-middle mb-0" id="tabla-variantes" style="min-width: 480px;">
                                 <thead class="table-light">
                                     <tr>
                                         <th style="width: 35%;">Color</th>
@@ -197,7 +199,7 @@
             <!-- COLUMNA DERECHA: FOTOS DEL PRODUCTO Y ACCIONES -->
             <div class="col-lg-4">
                 <!-- Tarjeta: Galería de Fotos -->
-                <div class="card border-0 shadow-sm mb-4 sticky-top" style="top: 80px; z-index: 10;">
+                <div class="card border-0 shadow-sm mb-4 sticky-lg-top" style="top: 80px; z-index: 10;">
                     <div class="card-header bg-transparent py-3 border-0 d-flex justify-content-between align-items-center">
                         <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
                             <i class="bi bi-images text-warning"></i> 4. Fotos del Producto

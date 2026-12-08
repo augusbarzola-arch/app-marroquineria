@@ -2,6 +2,20 @@
 
 {% block title %}Catálogo Online{% endblock %}
 
+{% block head_extra %}
+<style>
+    .prod-card-img-box {
+        height: 210px;
+        overflow: hidden;
+    }
+    @media (min-width: 576px) {
+        .prod-card-img-box {
+            height: 240px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="container">
     <!-- Hero / Filtros -->
@@ -25,7 +39,7 @@
     </div>
 
     <!-- Píldoras de Categorías (todas iguales a "Ver opciones y talle", sin ocultar texto) -->
-    <div class="d-flex gap-2 overflow-auto pb-3 mb-4">
+    <div class="d-flex gap-2 overflow-auto no-scrollbar pb-2 mb-3 mb-md-4">
         <a href="/tienda{% if search_query %}?q={{ search_query }}{% endif %}" 
            class="btn btn-sm btn-pill-unified px-3 text-nowrap {% if not selected_categoria %}active{% endif %}">
             Todas las categorías
@@ -45,7 +59,7 @@
         <div class="col">
             <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white">
                 <a href="/tienda/producto/{{ prod.id_producto }}" class="text-decoration-none">
-                    <div class="position-relative bg-light d-flex align-items-center justify-content-center" style="height: 240px; overflow: hidden;">
+                    <div class="position-relative bg-light d-flex align-items-center justify-content-center prod-card-img-box">
                         {% if prod.imagen_portada %}
                         <img src="{{ prod.imagen_portada }}" alt="{{ prod.nombre_producto }}" class="w-100 h-100" style="object-fit: cover;">
                         {% else %}
