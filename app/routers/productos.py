@@ -29,6 +29,7 @@ from app.repositories.tamano_repo import TamanoRepository
 from app.repositories.ecommerce_repo import EcommerceRepository
 from app.services.producto_service import ProductoService
 from app.services.scraper_service import ScraperService
+from app.services.media_service import MediaService
 
 logger = logging.getLogger("app.routers.productos")
 
@@ -231,15 +232,10 @@ def api_scraper_proveedor(url: str = Query(..., min_length=5)):
 
 @router.post("/api/admin/subir-imagen-local")
 async def api_subir_imagen_local(file: UploadFile = File(...)):
-    """Permite subir una imagen local validando firma binaria real y tamaño máximo."""
+    """Sube y optimiza una imagen de producto guardándola permanentemente en la base de datos."""
     content, ext = await read_validated_upload(file, allow_pdf=False)
-    filename = f"prod_{uuid.uuid4().hex[:10]}{ext}"
-    dest_dir = settings.upload_path / "productos"
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    dest_file = dest_dir / filename
-    with open(dest_file, "wb") as buffer:
-        buffer.write(content)
-    return {"success": True, "url": f"/static/uploads/productos/{filename}"}
+    saved = MediaService.save_media(content, ext, tipo="producto", prefix="prod")
+    return {"success": True, "url": saved["url"]}
 
 
 @router.get("/api/admin/verificar-sku")

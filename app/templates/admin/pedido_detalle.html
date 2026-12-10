@@ -85,7 +85,7 @@
                     {% if pedido.comprobante_url %}
                         {% set comp_api_url = '/api/tienda/pedidos/' ~ pedido.codigo_seguimiento ~ '/comprobante' %}
                         <div class="mb-3 border rounded p-2 bg-light" style="max-height: 250px; overflow: hidden;">
-                            {% if pedido.comprobante_url.lower().endswith('.pdf') %}
+                            {% if pedido.comprobante_es_pdf or pedido.comprobante_url.lower().endswith('.pdf') %}
                             <div class="py-4 text-secondary">
                                 <i class="bi bi-file-earmark-pdf-fill text-danger fs-1 d-block mb-1"></i>
                                 <span class="small fw-semibold">Comprobante en PDF adjunto</span>

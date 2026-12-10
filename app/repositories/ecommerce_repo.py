@@ -2,6 +2,7 @@ import json
 from decimal import Decimal
 from typing import List, Optional, Dict, Any
 from app.database import get_db_cursor
+from app.services.media_service import MediaService
 
 
 class EcommerceRepository:
@@ -202,6 +203,16 @@ class EcommerceRepository:
                 return None
             pedido = dict(ped)
 
+            comp_ref = (pedido.get("comprobante_url") or "").strip()
+            comp_es_pdf = comp_ref.lower().endswith(".pdf")
+            comp_media_id = MediaService.extract_media_id(comp_ref)
+            if comp_media_id:
+                cur.execute("SELECT content_type FROM media_archivo WHERE id_media = %s", (comp_media_id,))
+                mrow = cur.fetchone()
+                if mrow and mrow["content_type"] == "application/pdf":
+                    comp_es_pdf = True
+            pedido["comprobante_es_pdf"] = comp_es_pdf
+
             cur.execute("""
                 SELECT 
                     dp.renglon,
@@ -298,21 +309,34 @@ class EcommerceRepository:
 
     @staticmethod
     def guardar_imagen(id_producto: int, url_imagen: str, es_portada: bool = False, orden: int = 0) -> int:
-        query = """
-            INSERT INTO producto_imagen (id_producto, url_imagen, es_portada, orden)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id_imagen
-        """
         with get_db_cursor(commit=True) as cur:
+            cur.execute("SELECT COUNT(*) AS total FROM producto_imagen WHERE id_producto = %s", (id_producto,))
+            total_prev = cur.fetchone()["total"]
+            if total_prev == 0:
+                es_portada = True
+            elif es_portada:
+                cur.execute("UPDATE producto_imagen SET es_portada = FALSE WHERE id_producto = %s", (id_producto,))
+
+            query = """
+                INSERT INTO producto_imagen (id_producto, url_imagen, es_portada, orden)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id_imagen
+            """
             cur.execute(query, (id_producto, url_imagen, es_portada, orden))
             return cur.fetchone()["id_imagen"]
 
     @staticmethod
     def eliminar_imagen(id_imagen: int) -> bool:
-        query = "DELETE FROM producto_imagen WHERE id_imagen = %s RETURNING id_imagen"
+        query = "DELETE FROM producto_imagen WHERE id_imagen = %s RETURNING url_imagen"
         with get_db_cursor(commit=True) as cur:
             cur.execute(query, (id_imagen,))
-            return cur.fetchone() is not None
+            row = cur.fetchone()
+            if not row:
+                return False
+            media_id = MediaService.extract_media_id(row["url_imagen"])
+        if media_id:
+            MediaService.delete_media(media_id)
+        return True
 
     @staticmethod
     def guardar_webhook_log(id_evento: str, tipo_evento: str, payload: dict) -> None:

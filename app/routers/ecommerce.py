@@ -28,6 +28,7 @@ from app.models.ecommerce import (
 from app.repositories.ecommerce_repo import EcommerceRepository
 from app.repositories.categoria_repo import CategoriaRepository
 from app.services.ecommerce_service import EcommerceService
+from app.services.media_service import MediaService
 
 router = APIRouter(tags=["E-Commerce"])
 PAGE_SIZE = 12
@@ -401,23 +402,50 @@ async def api_subir_comprobante(
         )
 
     content, ext = await read_validated_upload(comprobante, allow_pdf=True)
-
-    upload_folder = (settings.upload_path / "comprobantes").resolve()
-    nuevo_nombre = f"comp_{codigo}_{uuid.uuid4().hex[:6]}{ext}"
-    destino = (upload_folder / nuevo_nombre).resolve()
-    if destino.parent != upload_folder:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ruta de archivo inválida.")
-
-    with open(destino, "wb") as buffer:
-        buffer.write(content)
-
-    url_relativa = f"/static/uploads/comprobantes/{nuevo_nombre}"
+    old_media_id = MediaService.extract_media_id(pedido.get("comprobante_url"))
+    saved = MediaService.save_media(content, ext, tipo="comprobante", prefix="comp")
 
     from app.database import get_db_cursor
     with get_db_cursor(commit=True) as cur:
-        cur.execute("UPDATE pedido_web SET comprobante_url = %s WHERE id_pedido = %s", (url_relativa, pedido["id_pedido"]))
+        cur.execute("UPDATE pedido_web SET comprobante_url = %s WHERE id_pedido = %s", (saved["url"], pedido["id_pedido"]))
 
-    return {"status": "ok", "url": url_relativa, "message": "Comprobante cargado correctamente."}
+    if old_media_id:
+        MediaService.delete_media(old_media_id)
+
+    return {
+        "status": "ok",
+        "url": f"/api/tienda/pedidos/{codigo}/comprobante",
+        "message": "Comprobante cargado correctamente.",
+    }
+
+
+@router.get("/api/tienda/media/{id_media}")
+def api_ver_media_producto(request: Request, id_media: str):
+    """Sirve imágenes públicas de productos almacenadas en la base de datos (nunca comprobantes)."""
+    media = MediaService.get_media(id_media, tipo="producto")
+    if not media:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Imagen no encontrada.")
+
+    etag = f'"{media["id_media"]}"'
+    if_none_match = request.headers.get("if-none-match", "")
+    if etag in if_none_match or media["id_media"] == if_none_match.strip().strip('"'):
+        return Response(
+            status_code=status.HTTP_304_NOT_MODIFIED,
+            headers={
+                "ETag": etag,
+                "Cache-Control": "public, max-age=31536000, immutable",
+            },
+        )
+
+    return Response(
+        content=media["datos"],
+        media_type=media["content_type"],
+        headers={
+            "ETag": etag,
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/api/tienda/pedidos/{codigo}/comprobante")
@@ -437,6 +465,21 @@ def api_ver_comprobante(
     pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
     if not pedido or not pedido.get("comprobante_url"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comprobante no encontrado.")
+
+    media_id = MediaService.extract_media_id(pedido["comprobante_url"])
+    if media_id:
+        media = MediaService.get_media(media_id, tipo="comprobante")
+        if not media:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comprobante no encontrado.")
+        return Response(
+            content=media["datos"],
+            media_type=media["content_type"],
+            headers={
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "private, no-store",
+                "Content-Disposition": f'inline; filename="{media["nombre_archivo"]}"',
+            },
+        )
 
     filename = Path(pedido["comprobante_url"]).name
     upload_folder = (settings.upload_path / "comprobantes").resolve()
@@ -632,20 +675,11 @@ def admin_cambiar_estado_pedido(id_pedido: int, nuevo_estado: str = Form(...)):
 
 @router.post("/admin/ecommerce/productos/{id_producto}/imagenes")
 async def admin_subir_imagen_producto(id_producto: int, imagen: UploadFile = File(...), es_portada: bool = Form(False)):
-    """Sube una foto de producto a disco local validando magic bytes."""
+    """Sube y optimiza una foto de producto guardándola permanentemente en la base de datos."""
     content, ext = await read_validated_upload(imagen, allow_pdf=False)
-
-    upload_folder = settings.upload_path / "productos"
-    nuevo_nombre = f"prod_{id_producto}_{uuid.uuid4().hex[:8]}{ext}"
-    destino = upload_folder / nuevo_nombre
-
-    with open(destino, "wb") as buffer:
-        buffer.write(content)
-
-    url_relativa = f"/static/uploads/productos/{nuevo_nombre}"
-    id_img = EcommerceRepository.guardar_imagen(id_producto, url_relativa, es_portada=es_portada)
-
-    return JSONResponse(content={"status": "ok", "id_imagen": id_img, "url": url_relativa})
+    saved = MediaService.save_media(content, ext, tipo="producto", prefix=f"prod{id_producto}")
+    id_img = EcommerceRepository.guardar_imagen(id_producto, saved["url"], es_portada=es_portada)
+    return JSONResponse(content={"status": "ok", "id_imagen": id_img, "url": saved["url"]})
 
 
 @router.delete("/admin/ecommerce/imagenes/{id_imagen}")

@@ -80,11 +80,11 @@ def is_safe_next_url(next_url: Optional[str]) -> str:
 
 
 def is_safe_image_url(url: str) -> bool:
-    """Permite únicamente URLs de imágenes seguras (http/https o subidas locales)."""
+    """Permite únicamente URLs de imágenes seguras (http/https, media en BD o subidas locales)."""
     if not url or not isinstance(url, str):
         return False
     clean = url.strip()
-    if clean.startswith("/static/uploads/"):
+    if clean.startswith("/static/uploads/") or clean.startswith("/api/tienda/media/"):
         return ".." not in clean and "\r" not in clean and "\n" not in clean
     parsed = urlparse(clean)
     return parsed.scheme in ("https", "http") and bool(parsed.netloc)

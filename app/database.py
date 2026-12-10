@@ -4,7 +4,7 @@ from typing import Generator, Optional
 import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
-from app.config import settings
+from app.config import settings, BASE_DIR
 
 logger = logging.getLogger("app.database")
 
@@ -188,6 +188,36 @@ def _cleanup_requested_products(cur) -> None:
     logger.info("Limpieza de productos solicitados completada (IDs eliminados: %s).", prod_ids)
 
 
+def _cleanup_missing_local_uploads(cur) -> None:
+    """Limpia filas de producto_imagen que apuntan a /static/uploads/productos/* ya inexistentes en disco."""
+    cur.execute(
+        """
+        SELECT id_imagen, url_imagen
+        FROM producto_imagen
+        WHERE url_imagen LIKE '/static/uploads/productos/%'
+        """
+    )
+    rows = cur.fetchall()
+    if not rows:
+        return
+
+    app_static_root = (BASE_DIR / "app").resolve()
+    broken_ids = []
+    for row in rows:
+        rel_url = (row["url_imagen"] or "").lstrip("/")
+        candidate = (app_static_root / rel_url).resolve()
+        if candidate.parent.parent.parent != app_static_root or not candidate.is_file():
+            broken_ids.append(row["id_imagen"])
+
+    if broken_ids:
+        cur.execute("DELETE FROM producto_imagen WHERE id_imagen = ANY(%s)", (broken_ids,))
+        logger.info(
+            "Limpieza de enlaces locales rotos en producto_imagen: %d registro(s) eliminados (%s).",
+            len(broken_ids),
+            broken_ids,
+        )
+
+
 def ensure_schema_migrations() -> None:
     """Asegura de forma idempotente columnas e índices requeridos por la app al iniciar."""
     try:
@@ -195,6 +225,20 @@ def ensure_schema_migrations() -> None:
             cur.execute("ALTER TABLE producto ADD COLUMN IF NOT EXISTS genero VARCHAR(20)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_producto_genero ON producto (genero)")
             cur.execute("ALTER TABLE pedido_web ADD COLUMN IF NOT EXISTS comprobante_enviado_wa BOOLEAN NOT NULL DEFAULT FALSE")
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS media_archivo (
+                    id_media VARCHAR(40) PRIMARY KEY,
+                    tipo VARCHAR(20) NOT NULL CHECK (tipo IN ('producto', 'comprobante')),
+                    content_type VARCHAR(60) NOT NULL,
+                    nombre_archivo VARCHAR(120) NOT NULL,
+                    datos BYTEA NOT NULL,
+                    tamano_bytes INT NOT NULL,
+                    fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_media_archivo_tipo ON media_archivo (tipo)")
             cur.execute(
                 """
                 DO $$
@@ -207,9 +251,19 @@ def ensure_schema_migrations() -> None:
                     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
                         EXECUTE 'GRANT SELECT (genero) ON public.producto TO anon';
                     END IF;
+                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
+                       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+                        ALTER TABLE public.media_archivo ENABLE ROW LEVEL SECURITY;
+                        REVOKE ALL ON public.media_archivo FROM anon;
+                        GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_archivo TO authenticated;
+                        DROP POLICY IF EXISTS rls_authenticated_all ON public.media_archivo;
+                        CREATE POLICY rls_authenticated_all ON public.media_archivo
+                            FOR ALL TO authenticated USING (true) WITH CHECK (true);
+                    END IF;
                 END $$;
                 """
             )
             _cleanup_requested_products(cur)
+            _cleanup_missing_local_uploads(cur)
     except Exception as e:
         logger.warning("No se pudo verificar migración automática de esquema: %s", e)

@@ -524,7 +524,10 @@
     function isSafeImageUrl(url) {
         if (!url || typeof url !== "string") return false;
         const clean = url.trim();
-        return /^https?:\/\//i.test(clean) || (clean.startsWith("/static/uploads/") && !clean.includes(".."));
+        return (
+            /^https?:\/\//i.test(clean)
+            || ((clean.startsWith("/static/uploads/") || clean.startsWith("/api/tienda/media/")) && !clean.includes(".."))
+        );
     }
 
     // 4. Galería de Fotos

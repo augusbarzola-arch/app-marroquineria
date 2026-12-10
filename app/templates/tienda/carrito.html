@@ -179,7 +179,10 @@
     function isSafeImageUrl(url) {
         if (!url || typeof url !== 'string') return false;
         const clean = url.trim();
-        return /^https?:\/\//i.test(clean) || (clean.startsWith('/static/') && !clean.includes('..'));
+        return (
+            /^https?:\/\//i.test(clean)
+            || ((clean.startsWith('/static/') || clean.startsWith('/api/tienda/media/')) && !clean.includes('..'))
+        );
     }
 
     const CHECKOUT_DRAFT_KEY = 'cf_checkout_draft';
