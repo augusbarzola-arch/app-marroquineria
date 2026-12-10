@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Dict, Any, Tuple, Optional
@@ -26,15 +27,31 @@ class ReporteService:
     # 1. GENERADORES GENÉRICOS DE EXPORTACIÓN (CSV / PDF)
     # =========================================================================
 
+    _NUMERIC_CELL_RE = re.compile(r"^[-+]?\$?\d+(?:[.,]\d+)?%?$")
+
+    @staticmethod
+    def _sanitize_csv_cell(val: Any) -> Any:
+        """Previene CSV/Formula Injection en Excel/Sheets sin alterar montos ni números."""
+        if not isinstance(val, str):
+            return val
+        stripped = val.lstrip()
+        if not stripped:
+            return val
+        if stripped[0] in ("=", "+", "-", "@") or val[0] in ("\t", "\r"):
+            if ReporteService._NUMERIC_CELL_RE.fullmatch(stripped):
+                return val
+            return "'" + val
+        return val
+
     @staticmethod
     def exportar_a_csv(columnas: List[str], filas: List[List[Any]]) -> bytes:
         """Genera un archivo CSV codificado en UTF-8 con BOM para máxima compatibilidad con Excel en Windows."""
         output = io.StringIO()
         writer = csv.writer(output, delimiter=',', quoting=csv.QUOTE_MINIMAL)
 
-        writer.writerow(columnas)
+        writer.writerow([ReporteService._sanitize_csv_cell(c) for c in columnas])
         for fila in filas:
-            writer.writerow(fila)
+            writer.writerow([ReporteService._sanitize_csv_cell(cell) for cell in fila])
 
         # Retornar como bytes con BOM utf-8-sig
         return output.getvalue().encode('utf-8-sig')

@@ -19,10 +19,11 @@ class ProductoRepository:
         search: Optional[str] = None,
         id_categoria: Optional[int] = None,
         id_material: Optional[int] = None,
+        genero: Optional[str] = None,
         limit: Optional[int] = None,
         offset: int = 0
     ) -> List[dict]:
-        """Lista productos con filtros por categoría, material, término de búsqueda y datos agregados."""
+        """Lista productos con filtros por género, categoría, material, búsqueda y datos agregados."""
         query = """
             SELECT 
                 p.id_producto,
@@ -33,6 +34,7 @@ class ProductoRepository:
                 p.precio_lista,
                 p.id_categoria,
                 p.id_material,
+                p.genero,
                 c.nombre_categoria,
                 m.nombre_material,
                 COUNT(v.id_variante) AS total_variantes,
@@ -58,8 +60,16 @@ class ProductoRepository:
             query += " AND p.id_material = %s"
             params.append(id_material)
 
+        if genero:
+            clean_gen = genero.strip().lower()
+            if clean_gen == "sin_asignar":
+                query += " AND p.genero IS NULL"
+            elif clean_gen in ("hombre", "mujer", "unisex"):
+                query += " AND p.genero = %s"
+                params.append(clean_gen)
+
         query += """
-            GROUP BY p.id_producto, p.sku, c.nombre_categoria, m.nombre_material
+            GROUP BY p.id_producto, p.sku, p.genero, c.nombre_categoria, m.nombre_material
             ORDER BY p.id_producto ASC
         """
 
@@ -75,7 +85,8 @@ class ProductoRepository:
     def count(
         search: Optional[str] = None,
         id_categoria: Optional[int] = None,
-        id_material: Optional[int] = None
+        id_material: Optional[int] = None,
+        genero: Optional[str] = None
     ) -> int:
         """Cuenta total de productos que coinciden con los filtros aplicados."""
         query = """
@@ -98,6 +109,14 @@ class ProductoRepository:
             query += " AND p.id_material = %s"
             params.append(id_material)
 
+        if genero:
+            clean_gen = genero.strip().lower()
+            if clean_gen == "sin_asignar":
+                query += " AND p.genero IS NULL"
+            elif clean_gen in ("hombre", "mujer", "unisex"):
+                query += " AND p.genero = %s"
+                params.append(clean_gen)
+
         with get_db_cursor() as cur:
             cur.execute(query, tuple(params))
             row = cur.fetchone()
@@ -116,6 +135,7 @@ class ProductoRepository:
                 p.precio_lista,
                 p.id_categoria,
                 p.id_material,
+                p.genero,
                 c.nombre_categoria,
                 m.nombre_material
             FROM producto p
@@ -175,10 +195,12 @@ class ProductoRepository:
         precio_lista: Union[float, Decimal],
         id_categoria: int,
         id_material: int,
-        sku: Optional[str] = None
+        sku: Optional[str] = None,
+        genero: Optional[str] = None
     ) -> int:
         """Inserta un nuevo producto y retorna el ID autogenerado. Si sku no se provee, autogenera PROD-###."""
         clean_sku = sku.strip() if (sku and sku.strip()) else None
+        clean_genero = genero.strip().lower() if (genero and genero.strip()) else None
         if clean_sku:
             existing = ProductoRepository.find_by_sku(clean_sku)
             if existing:
@@ -194,9 +216,10 @@ class ProductoRepository:
                 precio_costo,
                 precio_lista,
                 id_categoria,
-                id_material
+                id_material,
+                genero
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id_producto
         """
         try:
@@ -208,7 +231,8 @@ class ProductoRepository:
                     precio_costo,
                     precio_lista,
                     id_categoria,
-                    id_material
+                    id_material,
+                    clean_genero
                 ))
                 row = cur.fetchone()
                 new_id = row["id_producto"]
@@ -219,7 +243,7 @@ class ProductoRepository:
         except UniqueViolation as e:
             raise UniqueConstraintError(f"El SKU '{clean_sku}' ya está registrado en otro producto.") from e
         except CheckViolation as e:
-            raise DatabaseError("Los precios no pueden ser negativos.") from e
+            raise DatabaseError("Los precios o el género ingresado no son válidos.") from e
         except ForeignKeyViolation as e:
             raise DatabaseError("La categoría o el material especificado no existe.") from e
 
@@ -232,10 +256,12 @@ class ProductoRepository:
         precio_lista: Union[float, Decimal],
         id_categoria: int,
         id_material: int,
-        sku: Optional[str] = None
+        sku: Optional[str] = None,
+        genero: Optional[str] = None
     ) -> bool:
         """Actualiza un producto existente."""
         clean_sku = sku.strip() if (sku and sku.strip()) else f"PROD-{id_producto:03d}"
+        clean_genero = genero.strip().lower() if (genero and genero.strip()) else None
         existing = ProductoRepository.find_by_sku(clean_sku, exclude_id=id_producto)
         if existing:
             raise UniqueConstraintError(
@@ -250,7 +276,8 @@ class ProductoRepository:
                 precio_costo = %s,
                 precio_lista = %s,
                 id_categoria = %s,
-                id_material = %s
+                id_material = %s,
+                genero = %s
             WHERE id_producto = %s
         """
         try:
@@ -263,6 +290,7 @@ class ProductoRepository:
                     precio_lista,
                     id_categoria,
                     id_material,
+                    clean_genero,
                     id_producto
                 ))
                 if cur.rowcount == 0:
@@ -271,9 +299,30 @@ class ProductoRepository:
         except UniqueViolation as e:
             raise UniqueConstraintError(f"El SKU '{clean_sku}' ya está registrado en otro producto.") from e
         except CheckViolation as e:
-            raise DatabaseError("Los precios no pueden ser negativos.") from e
+            raise DatabaseError("Los precios o el género ingresado no son válidos.") from e
         except ForeignKeyViolation as e:
             raise DatabaseError("La categoría o el material especificado no existe.") from e
+
+    @staticmethod
+    def update_genero(id_producto: int, genero: Optional[str]) -> bool:
+        """Actualiza únicamente el género general de un producto."""
+        clean_genero = genero.strip().lower() if (genero and genero.strip()) else None
+        with get_db_cursor(commit=True) as cur:
+            cur.execute(
+                "UPDATE producto SET genero = %s WHERE id_producto = %s",
+                (clean_genero, id_producto)
+            )
+            if cur.rowcount == 0:
+                raise RecordNotFoundError(f"Producto con ID {id_producto} no encontrado.")
+            return True
+
+    @staticmethod
+    def count_sin_genero() -> int:
+        """Cuenta cuántos productos aún no tienen asignado un género (hombre/mujer/unisex)."""
+        with get_db_cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS total FROM producto WHERE genero IS NULL")
+            row = cur.fetchone()
+            return row["total"] if row else 0
 
     @staticmethod
     def count_references(id_producto: int) -> int:

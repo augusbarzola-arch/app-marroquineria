@@ -13,128 +13,282 @@
             height: 240px;
         }
     }
+    .prod-card-hover {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    @media (hover: hover) {
+        .prod-card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(17, 24, 39, 0.08);
+        }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="container">
-    <!-- Hero / Filtros -->
-    <div class="row align-items-center mb-4 g-3">
-        <div class="col-md-6">
-            <h2 class="fw-bold text-dark mb-1">Catálogo</h2>
-            <p class="text-muted mb-0">Carteras, mochilas, billeteras y accesorios de marroquinería.</p>
-        </div>
-        <div class="col-md-6">
-            <form method="GET" action="/tienda" class="d-flex gap-2">
-                {% if selected_categoria %}
-                <input type="hidden" name="categoria" value="{{ selected_categoria }}">
-                {% endif %}
-                <div class="input-group">
-                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="Buscar cartera, billetera, mochila..." value="{{ search_query }}">
-                    <button class="btn btn-pill-unified px-3" type="submit">Buscar</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Píldoras de Categorías (todas iguales a "Ver opciones y talle", sin ocultar texto) -->
-    <div class="d-flex gap-2 overflow-auto no-scrollbar pb-2 mb-3 mb-md-4">
-        <a href="/tienda{% if search_query %}?q={{ search_query }}{% endif %}" 
-           class="btn btn-sm btn-pill-unified px-3 text-nowrap {% if not selected_categoria %}active{% endif %}">
-            Todas las categorías
-        </a>
-        {% for cat in categorias %}
-        <a href="/tienda?categoria={{ cat.id_categoria }}{% if search_query %}&q={{ search_query }}{% endif %}" 
-           class="btn btn-sm btn-pill-unified px-3 text-nowrap {% if selected_categoria == cat.id_categoria %}active{% endif %}">
-            {{ cat.nombre_categoria }}
-        </a>
-        {% endfor %}
-    </div>
-
-    <!-- Grilla de Productos -->
-    {% if productos %}
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-        {% for prod in productos %}
-        <div class="col">
-            <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white">
-                <a href="/tienda/producto/{{ prod.id_producto }}" class="text-decoration-none">
-                    <div class="position-relative bg-light d-flex align-items-center justify-content-center prod-card-img-box">
-                        {% if prod.imagen_portada %}
-                        <img src="{{ prod.imagen_portada }}" alt="{{ prod.nombre_producto }}" class="w-100 h-100" style="object-fit: cover;">
-                        {% else %}
-                        <div class="text-center text-muted p-4">
-                            <i class="bi bi-bag-check fs-1 text-secondary opacity-50"></i>
-                            <div class="small mt-2">Marroquinería Artesanal</div>
-                        </div>
-                        {% endif %}
-                        <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75">
-                            {{ prod.nombre_categoria }}
-                        </span>
-                        {% if prod.stock_total <= 0 %}
-                        <span class="position-absolute top-0 end-0 m-2 badge bg-danger">Agotado</span>
-                        {% endif %}
-                    </div>
-                </a>
-
-                <div class="card-body p-3 d-flex flex-column flex-grow-1">
-                    <div class="text-muted small mb-1">{{ prod.nombre_material }}</div>
-                    <h6 class="fw-bold text-dark mb-2 text-truncate" title="{{ prod.nombre_producto }}">
-                        <a href="/tienda/producto/{{ prod.id_producto }}" class="text-dark text-decoration-none">
-                            {{ prod.nombre_producto }}
+    <div id="catalogo-dynamic-zone">
+        <!-- Hero / Filtros -->
+        <div class="row align-items-center mb-3 g-3">
+            <div class="col-md-6">
+                <h2 class="fw-bold text-dark mb-1">
+                    Catálogo{% if selected_genero == 'mujer' %} · Mujer{% elif selected_genero == 'hombre' %} · Hombre{% endif %}
+                </h2>
+                <p class="text-muted mb-0">Carteras, mochilas, billeteras y accesorios de marroquinería.</p>
+            </div>
+            <div class="col-md-6">
+                <form id="catalogo-search-form" method="GET" action="/tienda" class="d-flex gap-2">
+                    {% if selected_genero %}
+                    <input type="hidden" name="genero" value="{{ selected_genero }}">
+                    {% endif %}
+                    {% if selected_categoria %}
+                    <input type="hidden" name="categoria" value="{{ selected_categoria }}">
+                    {% endif %}
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted" aria-hidden="true"></i></span>
+                        <input type="text" name="q" class="form-control border-start-0 ps-0" placeholder="Buscar cartera, billetera, mochila..." value="{{ search_query }}" aria-label="Buscar productos">
+                        {% if search_query %}
+                        <a href="/tienda{% if selected_genero %}?genero={{ selected_genero }}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% elif selected_categoria %}?categoria={{ selected_categoria }}{% endif %}"
+                           class="btn btn-outline-secondary d-inline-flex align-items-center catalogo-ajax-link"
+                           aria-label="Limpiar búsqueda"
+                           title="Limpiar búsqueda">
+                            <i class="bi bi-x-lg"></i>
                         </a>
-                    </h6>
-
-                    <div class="mt-auto pt-2 border-top">
-                        <!-- Precio Lista Web (Tachado) -->
-                        <div class="d-flex align-items-center justify-content-between mb-1">
-                            <span class="price-web-old">${{ "{:,.2f}".format(prod.precios.precio_lista_web) }}</span>
-                            <span class="badge-discount"><i class="bi bi-tag-fill me-1"></i>20% OFF</span>
-                        </div>
-                        <!-- Precio Transferencia (Resaltado en Verde) -->
-                        <div class="d-flex align-items-baseline gap-1 mb-2">
-                            <span class="price-transfer">${{ "{:,.2f}".format(prod.precios.precio_transferencia) }}</span>
-                            <small class="text-muted fw-normal" style="font-size: 0.75rem;">transf.</small>
-                        </div>
-
-                        <a href="/tienda/producto/{{ prod.id_producto }}" class="btn btn-sm btn-pill-unified w-100">
-                            Ver opciones y talle
-                        </a>
+                        {% endif %}
+                        <button class="btn btn-pill-unified px-3" type="submit">Buscar</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
-        {% endfor %}
-    </div>
 
-    <!-- Paginación (mismos botones píldora unificados) -->
-    {% if total_pages > 1 %}
-    <nav class="mt-5" aria-label="Paginación de catálogo">
-        <div class="d-flex justify-content-center align-items-center flex-wrap gap-2">
-            {% if current_page > 1 %}
-            <a class="btn btn-sm btn-pill-unified px-3" href="/tienda?page={{ current_page - 1 }}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Anterior</a>
-            {% endif %}
+        <!-- Nivel 1: Categorías Generales (Hombre / Mujer) -->
+        <div class="mb-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/tienda{% if search_query %}?q={{ search_query }}{% endif %}"
+                   class="btn btn-pill-unified px-4 fw-semibold catalogo-ajax-link {% if not selected_genero %}active{% endif %}">
+                    Todo
+                </a>
+                <a href="/tienda?genero=mujer{% if search_query %}&q={{ search_query }}{% endif %}"
+                   class="btn btn-pill-unified px-4 fw-semibold catalogo-ajax-link {% if selected_genero == 'mujer' %}active{% endif %}">
+                    Mujer
+                </a>
+                <a href="/tienda?genero=hombre{% if search_query %}&q={{ search_query }}{% endif %}"
+                   class="btn btn-pill-unified px-4 fw-semibold catalogo-ajax-link {% if selected_genero == 'hombre' %}active{% endif %}">
+                    Hombre
+                </a>
+            </div>
+        </div>
 
-            {% for p in range(1, total_pages + 1) %}
-            <a class="btn btn-sm btn-pill-unified px-3 {% if p == current_page %}active{% endif %}"
-               {% if p == current_page %}aria-current="page"{% endif %}
-               href="/tienda?page={{ p }}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">{{ p }}</a>
-            {% endfor %}
-
-            {% if current_page < total_pages %}
-            <a class="btn btn-sm btn-pill-unified px-3" href="/tienda?page={{ current_page + 1 }}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Siguiente</a>
+        <!-- Nivel 2: Categorías de Producto dentro del género -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <span class="small text-muted fw-semibold">
+                {% if selected_genero == 'mujer' %}Categorías en Mujer{% elif selected_genero == 'hombre' %}Categorías en Hombre{% else %}Categorías{% endif %}
+                &bull; <strong>{{ total_productos }}</strong> producto{{ '' if total_productos == 1 else 's' }}
+            </span>
+            {% if selected_genero or selected_categoria or search_query %}
+            <a href="/tienda" class="small text-decoration-none text-dark fw-semibold catalogo-ajax-link">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Limpiar filtros
+            </a>
             {% endif %}
         </div>
-    </nav>
-    {% endif %}
+        <div class="d-flex gap-2 overflow-auto no-scrollbar pb-2 mb-3 mb-md-4">
+            <a href="/tienda{% if selected_genero %}?genero={{ selected_genero }}{% if search_query %}&q={{ search_query }}{% endif %}{% elif search_query %}?q={{ search_query }}{% endif %}" 
+               class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if not selected_categoria %}active{% endif %}">
+                Todas
+            </a>
+            {% for cat in categorias %}
+            <a href="/tienda?categoria={{ cat.id_categoria }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" 
+               class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if selected_categoria == cat.id_categoria %}active{% endif %}">
+                {{ cat.nombre_categoria }}
+            </a>
+            {% endfor %}
+        </div>
 
-    {% else %}
-    <div class="text-center py-5 bg-white border rounded-3 my-4">
-        <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
-        <h5 class="fw-bold">No se encontraron productos</h5>
-        <p class="text-muted">Probá con otra categoría o término de búsqueda.</p>
-        <a href="/tienda" class="btn btn-pill-unified px-4">Ver todo el catálogo</a>
+        <!-- Grilla de Productos -->
+        <div id="catalogo-grid-container">
+            {% if productos %}
+            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+                {% for prod in productos %}
+                <div class="col cf-reveal-item">
+                    <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white prod-card-hover">
+                        <a href="/tienda/producto/{{ prod.id_producto }}" class="text-decoration-none">
+                            <div class="position-relative bg-light d-flex align-items-center justify-content-center prod-card-img-box {% if prod.imagen_portada %}cf-media-box cf-skeleton{% endif %}">
+                                {% if prod.imagen_portada %}
+                                <img src="{{ prod.imagen_portada }}"
+                                     alt="{{ prod.nombre_producto }}"
+                                     class="w-100 h-100 cf-progressive-img"
+                                     decoding="async"
+                                     {% if loop.index <= 4 %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}
+                                     style="object-fit: cover;">
+                                {% else %}
+                                <div class="text-center text-muted p-4">
+                                    <i class="bi bi-bag-check fs-1 text-secondary opacity-50"></i>
+                                    <div class="small mt-2">Marroquinería Artesanal</div>
+                                </div>
+                                {% endif %}
+                                <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75">
+                                    {{ prod.nombre_categoria }}
+                                </span>
+                                {% if prod.stock_total <= 0 %}
+                                <span class="position-absolute top-0 end-0 m-2 badge bg-danger">Agotado</span>
+                                {% endif %}
+                            </div>
+                        </a>
+
+                        <div class="card-body p-3 d-flex flex-column flex-grow-1">
+                            <div class="text-muted small mb-1">{{ prod.nombre_material }}</div>
+                            <h6 class="fw-bold text-dark mb-2 text-truncate" title="{{ prod.nombre_producto }}">
+                                <a href="/tienda/producto/{{ prod.id_producto }}" class="text-dark text-decoration-none">
+                                    {{ prod.nombre_producto }}
+                                </a>
+                            </h6>
+
+                            <div class="mt-auto pt-2 border-top">
+                                <!-- Precio Lista Web (Tachado) -->
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="price-web-old">${{ "{:,.2f}".format(prod.precios.precio_lista_web) }}</span>
+                                    <span class="badge-discount"><i class="bi bi-tag-fill me-1"></i>20% OFF</span>
+                                </div>
+                                <!-- Precio Transferencia (Resaltado en Verde) -->
+                                <div class="d-flex align-items-baseline gap-1 mb-2">
+                                    <span class="price-transfer">${{ "{:,.2f}".format(prod.precios.precio_transferencia) }}</span>
+                                    <small class="text-muted fw-normal" style="font-size: 0.75rem;">transf.</small>
+                                </div>
+
+                                <a href="/tienda/producto/{{ prod.id_producto }}" class="btn btn-sm btn-pill-unified w-100">
+                                    Ver opciones y talle
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Paginación (mismos botones píldora unificados) -->
+            {% if total_pages > 1 %}
+            <nav class="mt-5" aria-label="Paginación de catálogo">
+                <div class="d-flex justify-content-center align-items-center flex-wrap gap-2">
+                    {% if current_page > 1 %}
+                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link" href="/tienda?page={{ current_page - 1 }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Anterior</a>
+                    {% endif %}
+
+                    {% for p in range(1, total_pages + 1) %}
+                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link {% if p == current_page %}active{% endif %}"
+                       {% if p == current_page %}aria-current="page"{% endif %}
+                       href="/tienda?page={{ p }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">{{ p }}</a>
+                    {% endfor %}
+
+                    {% if current_page < total_pages %}
+                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link" href="/tienda?page={{ current_page + 1 }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Siguiente</a>
+                    {% endif %}
+                </div>
+            </nav>
+            {% endif %}
+
+            {% else %}
+            <div class="text-center py-5 bg-white border rounded-3 my-4">
+                <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
+                <h5 class="fw-bold">No se encontraron productos</h5>
+                <p class="text-muted">Probá con otra categoría o término de búsqueda.</p>
+                <a href="/tienda" class="btn btn-pill-unified px-4 catalogo-ajax-link">Ver todo el catálogo</a>
+            </div>
+            {% endif %}
+        </div>
     </div>
-    {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function() {
+        function buildSkeletonGrid(count = 8) {
+            let cards = '';
+            for (let i = 0; i < count; i++) {
+                cards += `
+                    <div class="col">
+                        <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white">
+                            <div class="cf-skeleton cf-skeleton-img w-100"></div>
+                            <div class="card-body p-3 d-flex flex-column flex-grow-1">
+                                <div class="cf-skeleton cf-skeleton-line sm w-50 mb-2"></div>
+                                <div class="cf-skeleton cf-skeleton-line w-100 mb-3"></div>
+                                <div class="mt-auto pt-2 border-top">
+                                    <div class="d-flex justify-content-between mb-2">
+                                        <div class="cf-skeleton cf-skeleton-line sm" style="width: 35%;"></div>
+                                        <div class="cf-skeleton cf-skeleton-line sm" style="width: 24%;"></div>
+                                    </div>
+                                    <div class="cf-skeleton cf-skeleton-line lg w-50 mb-3"></div>
+                                    <div class="cf-skeleton cf-skeleton-btn"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            return `<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4" aria-busy="true" aria-label="Cargando productos">${cards}</div>`;
+        }
+
+        async function navigateCatalog(url, pushHistory = true) {
+            const zone = document.getElementById('catalogo-dynamic-zone');
+            const grid = document.getElementById('catalogo-grid-container');
+            if (!zone || !grid) {
+                window.location.href = url;
+                return;
+            }
+
+            grid.innerHTML = buildSkeletonGrid(8);
+
+            try {
+                const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const html = await resp.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextZone = doc.getElementById('catalogo-dynamic-zone');
+                if (!nextZone) throw new Error('Missing zone');
+
+                zone.innerHTML = nextZone.innerHTML;
+                if (typeof window.initProgressiveImages === 'function') {
+                    window.initProgressiveImages(zone);
+                }
+                if (pushHistory) {
+                    history.pushState({ catalogUrl: url }, '', url);
+                }
+                if (window.scrollY > 120) {
+                    zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (_) {
+                window.location.href = url;
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('a.catalogo-ajax-link');
+            if (!link) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            const href = link.getAttribute('href');
+            if (!href) return;
+            e.preventDefault();
+            navigateCatalog(href, true);
+        });
+
+        document.addEventListener('submit', (e) => {
+            const form = e.target.closest('#catalogo-search-form');
+            if (!form) return;
+            e.preventDefault();
+            const params = new URLSearchParams(new FormData(form));
+            for (const [k, v] of Array.from(params.entries())) {
+                if (!String(v).trim()) params.delete(k);
+            }
+            const qs = params.toString();
+            const url = qs ? `/tienda?${qs}` : '/tienda';
+            navigateCatalog(url, true);
+        });
+
+        window.addEventListener('popstate', () => {
+            if (window.location.pathname === '/tienda') {
+                navigateCatalog(window.location.pathname + window.location.search, false);
+            }
+        });
+    })();
+</script>
 {% endblock %}

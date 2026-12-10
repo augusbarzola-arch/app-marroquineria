@@ -130,3 +130,28 @@ def get_db_transaction() -> Generator[psycopg2.extensions.connection, None, None
         except Exception:
             conn.rollback()
             raise
+
+
+def ensure_schema_migrations() -> None:
+    """Asegura de forma idempotente columnas e índices requeridos por la app al iniciar."""
+    try:
+        with get_db_cursor(commit=True) as cur:
+            cur.execute("ALTER TABLE producto ADD COLUMN IF NOT EXISTS genero VARCHAR(20)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_producto_genero ON producto (genero)")
+            cur.execute(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_producto_genero') THEN
+                        ALTER TABLE producto
+                            ADD CONSTRAINT chk_producto_genero
+                            CHECK (genero IS NULL OR genero IN ('hombre', 'mujer', 'unisex'));
+                    END IF;
+                    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+                        EXECUTE 'GRANT SELECT (genero) ON public.producto TO anon';
+                    END IF;
+                END $$;
+                """
+            )
+    except Exception as e:
+        logger.warning("No se pudo verificar migración automática de esquema: %s", e)

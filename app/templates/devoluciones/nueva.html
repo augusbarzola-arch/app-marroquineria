@@ -220,9 +220,9 @@ function renderItemsVenta() {
                 </td>
                 <td>
                     <label class="form-check-label fw-bold d-block" for="item-radio-${idx}">
-                        ${item.nombre_producto}
+                        ${escapeHtml(item.nombre_producto)}
                     </label>
-                    <small class="text-secondary">${item.nombre_color} / ${item.nombre_tamano}</small>
+                    <small class="text-secondary">${escapeHtml(item.nombre_color)} / ${escapeHtml(item.nombre_tamano)}</small>
                 </td>
                 <td class="text-center">${item.cantidad_vendida}</td>
                 <td class="text-center text-muted">${item.cantidad_ya_devuelta}</td>

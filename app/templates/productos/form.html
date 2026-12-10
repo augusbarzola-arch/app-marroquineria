@@ -48,10 +48,19 @@
                               placeholder="Características, capacidad, compartimentos...">{{ producto.descripcion if is_edit and producto.descripcion else '' }}</textarea>
                 </div>
 
-                <!-- Categoría y Material -->
+                <!-- Género, Categoría y Material -->
                 <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label class="form-label fw-semibold">Categoría <span class="text-danger">*</span></label>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Categoría General (Género)</label>
+                        <select name="genero" id="genero" class="form-select">
+                            <option value="" {% if not is_edit or not producto.genero %}selected{% endif %}>Sin asignar</option>
+                            <option value="mujer" {% if is_edit and producto.genero == 'mujer' %}selected{% endif %}>Mujer</option>
+                            <option value="hombre" {% if is_edit and producto.genero == 'hombre' %}selected{% endif %}>Hombre</option>
+                            <option value="unisex" {% if is_edit and producto.genero == 'unisex' %}selected{% endif %}>Unisex / Ambos</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Categoría de Producto <span class="text-danger">*</span></label>
                         <select name="id_categoria" id="id_categoria" class="form-select" required>
                             <option value="">Seleccione una categoría...</option>
                             {% for cat in categorias %}
@@ -61,7 +70,7 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
                         <select name="id_material" id="id_material" class="form-select" required>
                             <option value="">Seleccione un material...</option>
@@ -149,6 +158,7 @@ async function handleSubmit(e) {
         descripcion: document.getElementById('descripcion').value.trim() || null,
         precio_costo: parseFloat(document.getElementById('precio_costo').value),
         precio_lista: parseFloat(document.getElementById('precio_lista').value),
+        genero: document.getElementById('genero').value || null,
         id_categoria: parseInt(document.getElementById('id_categoria').value),
         id_material: parseInt(document.getElementById('id_material').value)
     };

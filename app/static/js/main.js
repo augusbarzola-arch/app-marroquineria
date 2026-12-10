@@ -2,7 +2,17 @@
  * main.js - Atajos globales, notificaciones toast y modales de confirmación
  */
 
-// Función global para mostrar Toasts
+// Escape HTML global para evitar XSS al construir nodos dinámicos
+window.escapeHtml = function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+};
+
+// Función global para mostrar Toasts (sin innerHTML sobre texto de usuario)
 function showToast(message, type = 'success') {
     const container = document.getElementById('toast-container');
     if (!container) return;
@@ -14,15 +24,25 @@ function showToast(message, type = 'success') {
     toastEl.setAttribute('aria-live', 'assertive');
     toastEl.setAttribute('aria-atomic', 'true');
 
-    toastEl.innerHTML = `
-        <div class="d-flex">
-            <div class="toast-body">
-                <i class="bi ${type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-2"></i>
-                ${message}
-            </div>
-            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Cerrar"></button>
-        </div>
-    `;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'd-flex';
+
+    const body = document.createElement('div');
+    body.className = 'toast-body';
+    const icon = document.createElement('i');
+    icon.className = `bi ${type === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-2`;
+    body.appendChild(icon);
+    body.appendChild(document.createTextNode(String(message ?? '')));
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn-close btn-close-white me-2 m-auto';
+    closeBtn.setAttribute('data-bs-dismiss', 'toast');
+    closeBtn.setAttribute('aria-label', 'Cerrar');
+
+    wrapper.appendChild(body);
+    wrapper.appendChild(closeBtn);
+    toastEl.appendChild(wrapper);
 
     container.appendChild(toastEl);
     const bsToast = new bootstrap.Toast(toastEl, { delay: 4000 });

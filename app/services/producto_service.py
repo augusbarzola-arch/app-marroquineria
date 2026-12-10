@@ -32,7 +32,8 @@ class ProductoService:
             precio_lista=datos.precio_lista,
             id_categoria=datos.id_categoria,
             id_material=datos.id_material,
-            sku=datos.sku
+            sku=datos.sku,
+            genero=datos.genero
         )
         return id_producto, advertencia
 
@@ -54,7 +55,8 @@ class ProductoService:
             precio_lista=datos.precio_lista,
             id_categoria=datos.id_categoria,
             id_material=datos.id_material,
-            sku=datos.sku
+            sku=datos.sku,
+            genero=datos.genero
         )
         return True, advertencia
 

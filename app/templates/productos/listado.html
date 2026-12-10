@@ -20,20 +20,44 @@
         </div>
     </div>
 
+    <!-- Aviso de productos sin género asignado -->
+    {% if sin_genero_count and sin_genero_count > 0 %}
+    <div id="sin-genero-banner" class="alert alert-warning border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 py-2 px-3">
+        <div class="small">
+            <i class="bi bi-tags-fill me-2"></i>
+            Tenés <strong id="sin-genero-count">{{ sin_genero_count }}</strong> producto(s) sin género asignado (Hombre / Mujer / Unisex). Podés elegirlo directo desde la tabla.
+        </div>
+        <a href="/productos?genero=sin_asignar" class="btn btn-sm btn-warning fw-semibold">
+            Ver sin asignar
+        </a>
+    </div>
+    {% endif %}
+
     <!-- Barra de Filtros -->
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body py-3">
             <form method="GET" action="/productos" class="row g-2 align-items-center">
                 <!-- Buscador por texto -->
-                <div class="col-md-4">
+                <div class="col-md-3">
                     <div class="input-group">
                         <span class="input-group-text bg-transparent"><i class="bi bi-search"></i></span>
                         <input type="text" name="search" class="form-control" placeholder="Buscar por SKU, nombre o descripción..." value="{{ search or '' }}">
                     </div>
                 </div>
 
+                <!-- Filtro por Género -->
+                <div class="col-6 col-md-2">
+                    <select name="genero" class="form-select">
+                        <option value="">Todos los Géneros</option>
+                        <option value="sin_asignar" {% if selected_genero == 'sin_asignar' %}selected{% endif %}>Sin asignar</option>
+                        <option value="mujer" {% if selected_genero == 'mujer' %}selected{% endif %}>Mujer</option>
+                        <option value="hombre" {% if selected_genero == 'hombre' %}selected{% endif %}>Hombre</option>
+                        <option value="unisex" {% if selected_genero == 'unisex' %}selected{% endif %}>Unisex / Ambos</option>
+                    </select>
+                </div>
+
                 <!-- Filtro por Categoría -->
-                <div class="col-md-3">
+                <div class="col-6 col-md-2">
                     <select name="id_categoria" class="form-select">
                         <option value="">Todas las Categorías</option>
                         {% for cat in categorias %}
@@ -45,7 +69,7 @@
                 </div>
 
                 <!-- Filtro por Material -->
-                <div class="col-md-3">
+                <div class="col-6 col-md-2">
                     <select name="id_material" class="form-select">
                         <option value="">Todos los Materiales</option>
                         {% for mat in materiales %}
@@ -59,7 +83,7 @@
                 <!-- Botones de Acción -->
                 <div class="col-auto d-flex gap-1">
                     <button type="submit" class="btn btn-secondary">Filtrar</button>
-                    {% if search or selected_categoria or selected_material %}
+                    {% if search or selected_categoria or selected_material or selected_genero %}
                     <a href="/productos" class="btn btn-outline-secondary">Limpiar</a>
                     {% endif %}
                 </div>
@@ -80,6 +104,7 @@
                         <th style="width: 70px;">ID</th>
                         <th style="width: 110px;">SKU</th>
                         <th>Producto</th>
+                        <th style="min-width: 145px;">Género</th>
                         <th>Categoría</th>
                         <th>Material</th>
                         <th class="text-end">P. Costo</th>
@@ -107,6 +132,17 @@
                                 {{ item.descripcion }}
                             </div>
                             {% endif %}
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm genero-quick-select {% if not item.genero %}border-warning{% endif %}"
+                                    aria-label="Género de {{ item.nombre_producto }}"
+                                    data-prev="{{ item.genero or '' }}"
+                                    onchange="cambiarGeneroRapido({{ item.id_producto }}, this)">
+                                <option value="" {% if not item.genero %}selected{% endif %}>Sin asignar</option>
+                                <option value="mujer" {% if item.genero == 'mujer' %}selected{% endif %}>Mujer</option>
+                                <option value="hombre" {% if item.genero == 'hombre' %}selected{% endif %}>Hombre</option>
+                                <option value="unisex" {% if item.genero == 'unisex' %}selected{% endif %}>Unisex / Ambos</option>
+                            </select>
                         </td>
                         <td>
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border">
@@ -150,7 +186,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="9" class="text-center py-5 text-muted">
+                        <td colspan="11" class="text-center py-5 text-muted">
                             <i class="bi bi-box2 fs-2 d-block mb-2"></i>
                             No se encontraron productos con los criterios seleccionados.
                         </td>
@@ -166,15 +202,15 @@
             <span class="small text-muted">Página {{ current_page }} de {{ total_pages }}</span>
             <ul class="pagination pagination-sm mb-0">
                 <li class="page-item {% if current_page <= 1 %}disabled{% endif %}">
-                    <a class="page-link" href="?page={{ current_page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">Anterior</a>
+                    <a class="page-link" href="?page={{ current_page - 1 }}{% if search %}&search={{ search }}{% endif %}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">Anterior</a>
                 </li>
                 {% for p in range(1, total_pages + 1) %}
                 <li class="page-item {% if p == current_page %}active{% endif %}">
-                    <a class="page-link" href="?page={{ p }}{% if search %}&search={{ search }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">{{ p }}</a>
+                    <a class="page-link" href="?page={{ p }}{% if search %}&search={{ search }}{% endif %}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">{{ p }}</a>
                 </li>
                 {% endfor %}
                 <li class="page-item {% if current_page >= total_pages %}disabled{% endif %}">
-                    <a class="page-link" href="?page={{ current_page + 1 }}{% if search %}&search={{ search }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">Siguiente</a>
+                    <a class="page-link" href="?page={{ current_page + 1 }}{% if search %}&search={{ search }}{% endif %}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&id_categoria={{ selected_categoria }}{% endif %}{% if selected_material %}&id_material={{ selected_material }}{% endif %}">Siguiente</a>
                 </li>
             </ul>
         </div>
@@ -185,6 +221,48 @@
 
 {% block scripts_extra %}
 <script>
+async function cambiarGeneroRapido(idProducto, selectEl) {
+    const nuevoGenero = selectEl.value || null;
+    const prevValue = selectEl.dataset.prev || '';
+    selectEl.disabled = true;
+
+    try {
+        const res = await fetch(`/api/admin/productos/${idProducto}/genero`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ genero: nuevoGenero })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'No se pudo actualizar el género.');
+
+        selectEl.dataset.prev = nuevoGenero || '';
+        selectEl.classList.remove('border-warning');
+        selectEl.classList.add('border-success');
+        setTimeout(() => {
+            selectEl.classList.remove('border-success');
+            if (!selectEl.value) selectEl.classList.add('border-warning');
+        }, 1200);
+
+        const countEl = document.getElementById('sin-genero-count');
+        const bannerEl = document.getElementById('sin-genero-banner');
+        if (countEl && typeof data.sin_genero_count === 'number') {
+            countEl.textContent = data.sin_genero_count;
+            if (bannerEl && data.sin_genero_count === 0) {
+                bannerEl.classList.add('d-none');
+            }
+        }
+        showToast('Género guardado correctamente.', 'success');
+    } catch (err) {
+        selectEl.value = prevValue;
+        showToast(err.message, 'danger');
+    } finally {
+        selectEl.disabled = false;
+    }
+}
+
 function deleteProducto(id, nombre) {
     confirmModal(
         'Eliminar Producto',

@@ -1,4 +1,5 @@
 import os
+import re
 import csv
 import io
 import shutil
@@ -7,11 +8,17 @@ import urllib.parse
 from typing import Optional
 from pathlib import Path
 from fastapi import APIRouter, Request, HTTPException, Query, Header, status, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, FileResponse
 
 from app.config import settings
 from app.social_config import build_whatsapp_url
-from app.security import read_validated_upload
+from app.security import (
+    SESSION_COOKIE_NAME,
+    check_rate_limit,
+    get_client_ip,
+    read_validated_upload,
+    verify_session_token,
+)
 from app.templating import templates
 from app.database import DatabaseError, RecordNotFoundError
 from app.models.ecommerce import (
@@ -24,6 +31,14 @@ from app.services.ecommerce_service import EcommerceService
 
 router = APIRouter(tags=["E-Commerce"])
 PAGE_SIZE = 12
+_VALID_ORDER_CODE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
+
+
+def _validate_order_code(codigo: str) -> str:
+    cleaned = (codigo or "").strip()
+    if not _VALID_ORDER_CODE.fullmatch(cleaned):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Código de pedido inválido.")
+    return cleaned
 
 
 # ============================================================================
@@ -35,14 +50,26 @@ def tienda_catalogo(
     request: Request,
     page: int = Query(1, ge=1),
     categoria: Optional[int] = None,
+    genero: Optional[str] = None,
     q: Optional[str] = None
 ):
-    """Catálogo público de la tienda con precios web y 20% OFF en transferencia."""
+    """Catálogo público de la tienda con precios web, filtro por género y 20% OFF en transferencia."""
+    clean_genero = (
+        genero.strip().lower()
+        if genero and genero.strip().lower() in ("hombre", "mujer")
+        else None
+    )
+
     offset = (page - 1) * PAGE_SIZE
-    total = EcommerceRepository.count_productos_tienda(id_categoria=categoria, search=q)
+    total = EcommerceRepository.count_productos_tienda(
+        id_categoria=categoria,
+        search=q,
+        genero=clean_genero,
+    )
     productos_db = EcommerceRepository.get_productos_tienda(
         id_categoria=categoria,
         search=q,
+        genero=clean_genero,
         limit=PAGE_SIZE,
         offset=offset
     )
@@ -55,7 +82,16 @@ def tienda_catalogo(
         productos.append(p)
 
     total_pages = (total + PAGE_SIZE - 1) // PAGE_SIZE if total > 0 else 1
-    categorias = CategoriaRepository.get_all()
+    categorias_all = EcommerceRepository.get_categorias_tienda(genero=clean_genero)
+    if clean_genero:
+        categorias = [
+            c for c in categorias_all
+            if c.get("cantidad_productos", 0) > 0 or (categoria and c["id_categoria"] == categoria)
+        ]
+        if not categorias:
+            categorias = categorias_all
+    else:
+        categorias = categorias_all
 
     return templates.TemplateResponse(
         "tienda/catalogo.html",
@@ -64,6 +100,7 @@ def tienda_catalogo(
             "productos": productos,
             "categorias": categorias,
             "selected_categoria": categoria,
+            "selected_genero": clean_genero,
             "search_query": q or "",
             "current_page": page,
             "total_pages": total_pages,
@@ -123,6 +160,14 @@ def tienda_pedido_seguimiento(
     status_param: Optional[str] = Query(None, alias="status"),
 ):
     """Página de estado del pedido, datos bancarios para transferencia y subida de comprobante."""
+    check_rate_limit(
+        "pedido_view",
+        get_client_ip(request),
+        30,
+        300,
+        "Demasiadas consultas de seguimiento. Esperá unos minutos.",
+    )
+    codigo = _validate_order_code(codigo)
     if not EcommerceService.verificar_token_pedido(codigo, token):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -283,8 +328,15 @@ def api_catalogo_meta_csv(request: Request):
 # ============================================================================
 
 @router.post("/api/tienda/checkout/transferencia")
-def api_checkout_transferencia(datos: CheckoutTransferenciaCreate):
+def api_checkout_transferencia(request: Request, datos: CheckoutTransferenciaCreate):
     """Procesa el carrito con transferencia bancaria (20% OFF) y genera orden pendiente."""
+    check_rate_limit(
+        "checkout",
+        get_client_ip(request),
+        6,
+        600,
+        "Demasiados pedidos seguidos. Esperá unos minutos antes de reintentar.",
+    )
     try:
         resultado = EcommerceService.checkout_transferencia(datos)
         return resultado
@@ -295,8 +347,15 @@ def api_checkout_transferencia(datos: CheckoutTransferenciaCreate):
 
 
 @router.post("/api/tienda/checkout/mercadopago")
-def api_checkout_mercadopago(datos: CheckoutMercadoPagoCreate):
+def api_checkout_mercadopago(request: Request, datos: CheckoutMercadoPagoCreate):
     """Genera preferencia de Mercado Pago Checkout Pro con Precio Lista Web."""
+    check_rate_limit(
+        "checkout",
+        get_client_ip(request),
+        6,
+        600,
+        "Demasiados pedidos seguidos. Esperá unos minutos antes de reintentar.",
+    )
     try:
         resultado = EcommerceService.checkout_mercadopago(datos)
         return resultado
@@ -308,6 +367,7 @@ def api_checkout_mercadopago(datos: CheckoutMercadoPagoCreate):
 
 @router.post("/api/tienda/pedidos/{codigo}/comprobante")
 async def api_subir_comprobante(
+    request: Request,
     codigo: str,
     comprobante: UploadFile = File(...),
     token: Optional[str] = Query(None, alias="token"),
@@ -315,6 +375,14 @@ async def api_subir_comprobante(
     token_form: Optional[str] = Form(None, alias="token"),
 ):
     """Permite al cliente subir la foto o PDF del comprobante validando token HMAC y magic bytes."""
+    check_rate_limit(
+        "comprobante_upload",
+        get_client_ip(request),
+        10,
+        900,
+        "Demasiados intentos de carga de comprobante. Esperá unos minutos.",
+    )
+    codigo = _validate_order_code(codigo)
     if not EcommerceService.verificar_token_pedido(codigo, token or x_order_token or token_form):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -325,11 +393,19 @@ async def api_subir_comprobante(
     if not pedido:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
 
+    if pedido.get("estado") in ("PAGADO", "ENVIADO", "CANCELADO"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se pueden subir comprobantes para un pedido ya cerrado.",
+        )
+
     content, ext = await read_validated_upload(comprobante, allow_pdf=True)
 
-    upload_folder = settings.upload_path / "comprobantes"
+    upload_folder = (settings.upload_path / "comprobantes").resolve()
     nuevo_nombre = f"comp_{codigo}_{uuid.uuid4().hex[:6]}{ext}"
-    destino = upload_folder / nuevo_nombre
+    destino = (upload_folder / nuevo_nombre).resolve()
+    if destino.parent != upload_folder:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ruta de archivo inválida.")
 
     with open(destino, "wb") as buffer:
         buffer.write(content)
@@ -343,16 +419,57 @@ async def api_subir_comprobante(
     return {"status": "ok", "url": url_relativa, "message": "Comprobante cargado correctamente."}
 
 
+@router.get("/api/tienda/pedidos/{codigo}/comprobante")
+def api_ver_comprobante(
+    request: Request,
+    codigo: str,
+    token: Optional[str] = Query(None, alias="token"),
+    x_order_token: Optional[str] = Header(None, alias="X-Order-Token"),
+):
+    """Sirve el comprobante de un pedido solo a un administrador autenticado o al cliente con token válido."""
+    codigo = _validate_order_code(codigo)
+    admin_ok = bool(verify_session_token(request.cookies.get(SESSION_COOKIE_NAME)))
+    order_ok = EcommerceService.verificar_token_pedido(codigo, token or x_order_token)
+    if not (admin_ok or order_ok):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acceso no autorizado al comprobante.")
+
+    pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
+    if not pedido or not pedido.get("comprobante_url"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comprobante no encontrado.")
+
+    filename = Path(pedido["comprobante_url"]).name
+    upload_folder = (settings.upload_path / "comprobantes").resolve()
+    target = (upload_folder / filename).resolve()
+    if target.parent != upload_folder or not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Archivo de comprobante no encontrado.")
+
+    return FileResponse(
+        target,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
 @router.post("/api/tienda/webhook/mercadopago")
 async def api_webhook_mercadopago(request: Request):
     """Webhook oficial de Mercado Pago: valida firma, asegura idempotencia y descuenta stock."""
+    check_rate_limit(
+        "mp_webhook",
+        get_client_ip(request),
+        60,
+        60,
+        "Demasiadas notificaciones en el webhook.",
+    )
     try:
         payload = await request.json()
     except Exception:
         payload = {}
 
     x_signature = request.headers.get("x-signature")
-    res = EcommerceService.procesar_webhook_mercadopago(payload, x_signature)
+    x_request_id = request.headers.get("x-request-id")
+    res = EcommerceService.procesar_webhook_mercadopago(payload, x_signature, x_request_id)
     return JSONResponse(status_code=200, content=res)
 
 
@@ -420,13 +537,42 @@ def admin_aprobar_transferencia(id_pedido: int):
 
 @router.post("/admin/ecommerce/pedidos/{id_pedido}/estado")
 def admin_cambiar_estado_pedido(id_pedido: int, nuevo_estado: str = Form(...)):
-    """Permite marcar pedido como 'ENVIADO' (despachado con Moto Uber) o 'CANCELADO'."""
+    """Permite cambiar el estado de un pedido y restituye stock si se cancela desde PENDIENTE_PAGO."""
     if nuevo_estado not in ["PENDIENTE_PAGO", "PAGADO", "ENVIADO", "CANCELADO"]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Estado inválido")
 
-    from app.database import get_db_cursor
-    with get_db_cursor(commit=True) as cur:
+    from app.database import get_db_transaction
+    with get_db_transaction() as conn:
+        cur = conn.cursor()
+        cur.execute("SELECT estado FROM pedido_web WHERE id_pedido = %s FOR UPDATE", (id_pedido,))
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
+
+        estado_actual = row[0]
+        if estado_actual == "CANCELADO" and nuevo_estado != "CANCELADO":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede reactivar un pedido cancelado porque el stock ya fue restituido.",
+            )
+
         cur.execute("UPDATE pedido_web SET estado = %s WHERE id_pedido = %s", (nuevo_estado, id_pedido))
+
+        if estado_actual == "PENDIENTE_PAGO" and nuevo_estado == "CANCELADO":
+            cur.execute(
+                """
+                UPDATE variante_producto v
+                SET stock_actual = v.stock_actual + d.cant_total
+                FROM (
+                    SELECT id_variante, SUM(cantidad) AS cant_total
+                    FROM detalle_pedido_web
+                    WHERE id_pedido = %s
+                    GROUP BY id_variante
+                ) d
+                WHERE v.id_variante = d.id_variante
+                """,
+                (id_pedido,),
+            )
 
     return RedirectResponse(url=f"/admin/ecommerce/pedidos/{id_pedido}", status_code=status.HTTP_303_SEE_OTHER)
 

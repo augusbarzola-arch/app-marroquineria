@@ -77,10 +77,18 @@
                 </div>
                 <div class="card-body p-3 text-center">
                     {% if pedido.comprobante_url %}
+                        {% set comp_api_url = '/api/tienda/pedidos/' ~ pedido.codigo_seguimiento ~ '/comprobante' %}
                         <div class="mb-3 border rounded p-2 bg-light" style="max-height: 250px; overflow: hidden;">
-                            <img src="{{ pedido.comprobante_url }}" alt="Comprobante" class="img-fluid rounded" style="max-height: 230px; object-fit: contain;">
+                            {% if pedido.comprobante_url.lower().endswith('.pdf') %}
+                            <div class="py-4 text-secondary">
+                                <i class="bi bi-file-earmark-pdf-fill text-danger fs-1 d-block mb-1"></i>
+                                <span class="small fw-semibold">Comprobante en PDF adjunto</span>
+                            </div>
+                            {% else %}
+                            <img src="{{ comp_api_url }}" alt="Comprobante" class="img-fluid rounded" style="max-height: 230px; object-fit: contain;">
+                            {% endif %}
                         </div>
-                        <a href="{{ pedido.comprobante_url }}" target="_blank" class="btn btn-sm btn-outline-primary mb-3">
+                        <a href="{{ comp_api_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary mb-3">
                             <i class="bi bi-arrows-fullscreen me-1"></i> Ver comprobante a tamaño completo
                         </a>
                     {% else %}

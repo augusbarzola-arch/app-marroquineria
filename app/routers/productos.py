@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request, HTTPException, Query, status, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.config import settings
-from app.security import read_validated_upload
+from app.security import read_validated_upload, is_safe_image_url
 from app.templating import templates
 from app.query_params import OptionalIntQuery, OptionalStrQuery
 from app.database import (
@@ -18,7 +18,7 @@ from app.database import (
     UniqueConstraintError,
     ForeignKeyConstraintError,
 )
-from app.models.producto import ProductoCreate, ProductoUpdate
+from app.models.producto import ProductoCreate, ProductoUpdate, ProductoGeneroUpdate, normalize_genero
 from app.models.variante import VarianteCreate, VarianteUpdate
 from app.repositories.producto_repo import ProductoRepository
 from app.repositories.variante_repo import VarianteRepository
@@ -53,6 +53,7 @@ class ProductoCargaRapida(BaseModel):
     descripcion: Optional[str] = None
     id_categoria: int
     id_material: int
+    genero: Optional[str] = None
     precio_costo: float
     precio_lista: float
     variantes: List[VarianteCargaRapida] = []
@@ -69,20 +70,27 @@ def list_productos(
     page: int = Query(1, ge=1),
     search: OptionalStrQuery = None,
     id_categoria: OptionalIntQuery = None,
-    id_material: OptionalIntQuery = None
+    id_material: OptionalIntQuery = None,
+    genero: OptionalStrQuery = None
 ):
-    """Listado paginado de productos con filtros por categoría, material y texto."""
+    """Listado paginado de productos con filtros por género, categoría, material y texto."""
     # Selects "Todos" envían "" y no deben romperse como int inválido.
+    clean_genero = genero.strip().lower() if (genero and genero.strip()) else None
+    if clean_genero not in ("hombre", "mujer", "unisex", "sin_asignar"):
+        clean_genero = None
+
     offset = (page - 1) * PAGE_SIZE
     total = ProductoRepository.count(
         search=search,
         id_categoria=id_categoria,
-        id_material=id_material
+        id_material=id_material,
+        genero=clean_genero
     )
     items = ProductoRepository.get_all(
         search=search,
         id_categoria=id_categoria,
         id_material=id_material,
+        genero=clean_genero,
         limit=PAGE_SIZE,
         offset=offset
     )
@@ -90,6 +98,7 @@ def list_productos(
 
     categorias = CategoriaRepository.get_all()
     materiales = MaterialRepository.get_all()
+    sin_genero_count = ProductoRepository.count_sin_genero()
 
     return templates.TemplateResponse(
         "productos/listado.html",
@@ -102,6 +111,8 @@ def list_productos(
             "search": search,
             "selected_categoria": id_categoria,
             "selected_material": id_material,
+            "selected_genero": clean_genero,
+            "sin_genero_count": sin_genero_count,
             "categorias": categorias,
             "materiales": materiales,
             "active_menu": "productos",
@@ -249,6 +260,11 @@ def api_verificar_sku(sku: str = Query(..., min_length=1)):
 def api_guardar_cargador_rapido(datos: ProductoCargaRapida):
     """Crea el producto, sus variantes y sus imágenes en la base de datos."""
     try:
+        try:
+            clean_genero = normalize_genero(datos.genero)
+        except ValueError as ve:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(ve))
+
         # 1. Crear Producto
         id_producto = ProductoRepository.create(
             nombre_producto=datos.nombre_producto,
@@ -257,7 +273,8 @@ def api_guardar_cargador_rapido(datos: ProductoCargaRapida):
             precio_lista=datos.precio_lista,
             id_categoria=datos.id_categoria,
             id_material=datos.id_material,
-            sku=datos.sku
+            sku=datos.sku,
+            genero=clean_genero
         )
 
         # 2. Crear Variantes
@@ -286,10 +303,10 @@ def api_guardar_cargador_rapido(datos: ProductoCargaRapida):
                 except Exception as var_err:
                     logger.warning("No se pudo crear variante para prod %s: %s", id_producto, var_err)
 
-        # 3. Guardar Imágenes
+        # 3. Guardar Imágenes (solo URLs seguras http/https o /static/uploads/)
         if datos.imagenes:
             for idx, img_url in enumerate(datos.imagenes):
-                if img_url and img_url.strip():
+                if img_url and is_safe_image_url(img_url):
                     EcommerceRepository.guardar_imagen(
                         id_producto=id_producto,
                         url_imagen=img_url.strip(),
@@ -339,6 +356,23 @@ def update_producto(id_producto: int, datos: ProductoUpdate):
     except RecordNotFoundError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
     except (DatabaseError, ValueError) as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.patch("/api/admin/productos/{id_producto}/genero")
+def api_actualizar_genero_producto(id_producto: int, datos: ProductoGeneroUpdate):
+    """Actualiza rápidamente el género (hombre / mujer / unisex) de un producto desde el listado."""
+    try:
+        ProductoRepository.update_genero(id_producto, datos.genero)
+        return {
+            "success": True,
+            "id_producto": id_producto,
+            "genero": datos.genero,
+            "sin_genero_count": ProductoRepository.count_sin_genero(),
+        }
+    except RecordNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except DatabaseError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 

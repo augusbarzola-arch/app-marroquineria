@@ -6,12 +6,12 @@ from pydantic import BaseModel, Field, EmailStr
 
 class ItemCarrito(BaseModel):
     id_variante: int = Field(..., gt=0, description="ID de la variante elegida")
-    cantidad: int = Field(..., gt=0, description="Cantidad a comprar")
+    cantidad: int = Field(..., gt=0, le=50, description="Cantidad a comprar (máximo 50 por variante)")
 
 
 class PreciosWeb(BaseModel):
     precio_base: Decimal = Field(..., description="Precio base cargado en el sistema")
-    precio_lista_web: Decimal = Field(..., description="Precio lista web (+25% financiero y +5% logístico)")
+    precio_lista_web: Decimal = Field(..., description="Precio de lista web (igual al precio base, sin recargos)")
     precio_transferencia: Decimal = Field(..., description="Precio con 20% OFF por transferencia")
     ahorro_transferencia: Decimal = Field(..., description="Monto ahorrado pagando con transferencia")
 
@@ -35,8 +35,8 @@ class CheckoutTransferenciaCreate(BaseModel):
     telefono_cliente: str = Field(..., min_length=6, max_length=30)
     direccion_envio: str = Field(..., min_length=5, max_length=200)
     zona_envio: str = Field(..., min_length=2, max_length=50, description="Zona de entrega en Paraná o alrededores")
-    items: List[ItemCarrito] = Field(..., min_length=1)
-    observaciones: Optional[str] = None
+    items: List[ItemCarrito] = Field(..., min_length=1, max_length=30)
+    observaciones: Optional[str] = Field(None, max_length=500)
 
 
 class CheckoutMercadoPagoCreate(BaseModel):
@@ -45,7 +45,7 @@ class CheckoutMercadoPagoCreate(BaseModel):
     telefono_cliente: str = Field(..., min_length=6, max_length=30)
     direccion_envio: str = Field(..., min_length=5, max_length=200)
     zona_envio: str = Field(..., min_length=2, max_length=50, description="Zona de entrega en Paraná o alrededores")
-    items: List[ItemCarrito] = Field(..., min_length=1)
+    items: List[ItemCarrito] = Field(..., min_length=1, max_length=30)
 
 
 class DetallePedidoResponse(BaseModel):

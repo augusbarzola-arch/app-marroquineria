@@ -94,7 +94,7 @@
                                 <span class="fw-semibold">¡Comprobante adjuntado con éxito!</span>
                                 <span class="d-block small text-muted">Estamos verificando la acreditación en nuestra cuenta bancaria.</span>
                             </div>
-                            <a href="{{ pedido.comprobante_url }}" target="_blank" class="btn btn-sm btn-outline-primary rounded-pill">Ver Comprobante</a>
+                            <a href="/api/tienda/pedidos/{{ pedido.codigo_seguimiento }}/comprobante?token={{ tracking_token or '' }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary rounded-pill">Ver Comprobante</a>
                         </div>
                         {% endif %}
 
@@ -263,7 +263,7 @@
             statusBox.classList.remove('d-none');
 
             const urlParams = new URLSearchParams(window.location.search);
-            const orderToken = urlParams.get('token') || "{{ tracking_token or '' }}";
+            const orderToken = urlParams.get('token') || {{ (tracking_token or '') | tojson }};
 
             const formData = new FormData();
             formData.append('comprobante', fileInput.files[0]);
@@ -295,9 +295,9 @@
         });
     }
     document.addEventListener('DOMContentLoaded', function() {
-        const estadoPedido = "{{ pedido.estado }}";
-        const statusParam = "{{ status_param or '' }}";
-        const codigoPedido = "{{ pedido.codigo_seguimiento }}";
+        const estadoPedido = {{ (pedido.estado or '') | tojson }};
+        const statusParam = {{ (status_param or '') | tojson }};
+        const codigoPedido = {{ (pedido.codigo_seguimiento or '') | tojson }};
         const storageKey = "cf_meta_purchased_" + codigoPedido;
 
         if (estadoPedido !== "CANCELADO" && statusParam !== "failure" && !localStorage.getItem(storageKey)) {
@@ -305,7 +305,7 @@
                 const detalles = [
                     {% for it in pedido.detalles %}
                     {
-                        sku: "{{ (it.sku or ('PROD-' ~ it.id_producto)) | replace('"', '\\"') }}",
+                        sku: {{ (it.sku or ('PROD-' ~ it.id_producto)) | tojson }},
                         cantidad: {{ it.cantidad }}
                     }{% if not loop.last %},{% endif %}
                     {% endfor %}

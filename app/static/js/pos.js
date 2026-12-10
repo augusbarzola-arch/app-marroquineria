@@ -70,11 +70,23 @@ async function loadCatalog(query = '', idCategoria = '') {
     const container = document.getElementById('pos-product-list');
     if (!container) return;
 
-    container.innerHTML = `
-        <div class="text-center py-4 text-muted">
-            <span class="spinner-border spinner-border-sm me-2"></span> Cargando catálogo...
+    container.innerHTML = Array.from({ length: 3 }).map(() => `
+        <div class="card border mb-2 shadow-sm">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div class="w-75">
+                        <div class="cf-skeleton mb-2" style="height: 14px; width: 42%;"></div>
+                        <div class="cf-skeleton" style="height: 16px; width: 85%;"></div>
+                    </div>
+                    <div class="cf-skeleton" style="height: 18px; width: 64px;"></div>
+                </div>
+                <div class="d-flex gap-1 pt-2 border-top">
+                    <div class="cf-skeleton" style="height: 28px; width: 110px;"></div>
+                    <div class="cf-skeleton" style="height: 28px; width: 110px;"></div>
+                </div>
+            </div>
         </div>
-    `;
+    `).join('');
 
     try {
         let url = `/api/ventas/buscar-productos?query=${encodeURIComponent(query)}`;
@@ -103,16 +115,16 @@ async function loadCatalog(query = '', idCategoria = '') {
                     <div class="card-body p-2">
                         <div class="d-flex justify-content-between align-items-start">
                             <div>
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis border me-1">${p.nombre_categoria}</span>
-                                ${p.sku ? `<span class="badge bg-dark-subtle text-dark border me-1"><i class="bi bi-upc me-1"></i>${p.sku}</span>` : ''}
-                                <strong class="d-block mt-1">${p.nombre_producto}</strong>
-                                <small class="text-muted">${p.nombre_material}</small>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis border me-1">${escapeHtml(p.nombre_categoria)}</span>
+                                ${p.sku ? `<span class="badge bg-dark-subtle text-dark border me-1"><i class="bi bi-upc me-1"></i>${escapeHtml(p.sku)}</span>` : ''}
+                                <strong class="d-block mt-1">${escapeHtml(p.nombre_producto)}</strong>
+                                <small class="text-muted">${escapeHtml(p.nombre_material)}</small>
                             </div>
                             <div class="text-end">
                                 <span class="fw-bold text-success fs-6">$${p.precio_lista.toFixed(2)}</span>
                                 ${index === 0 && firstAvailableVariant ? `
                                     <button class="d-none btn-add-first-variant" 
-                                            onclick="addToCart(${firstAvailableVariant.id_variante}, ${p.id_producto}, '${p.nombre_producto.replace(/'/g, "\\'")}', '${firstAvailableVariant.nombre_color.replace(/'/g, "\\'")}', '${firstAvailableVariant.nombre_tamano.replace(/'/g, "\\'")}', ${p.precio_lista}, ${firstAvailableVariant.stock_actual})">
+                                            onclick="addToCart(${firstAvailableVariant.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_color))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_tamano))}, ${p.precio_lista}, ${firstAvailableVariant.stock_actual})">
                                     </button>
                                 ` : ''}
                             </div>
@@ -128,8 +140,8 @@ async function loadCatalog(query = '', idCategoria = '') {
                                         <button type="button" 
                                                 class="btn btn-sm ${available ? 'btn-outline-primary' : 'btn-outline-secondary disabled'} py-1 px-2 text-start"
                                                 ${!available ? 'disabled' : ''}
-                                                onclick="addToCart(${v.id_variante}, ${p.id_producto}, '${p.nombre_producto.replace(/'/g, "\\'")}', '${v.nombre_color.replace(/'/g, "\\'")}', '${v.nombre_tamano.replace(/'/g, "\\'")}', ${p.precio_lista}, ${v.stock_actual})">
-                                            <strong>${v.nombre_color}</strong> - ${v.nombre_tamano}
+                                                onclick="addToCart(${v.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(v.nombre_color))}, ${escapeHtml(JSON.stringify(v.nombre_tamano))}, ${p.precio_lista}, ${v.stock_actual})">
+                                            <strong>${escapeHtml(v.nombre_color)}</strong> - ${escapeHtml(v.nombre_tamano)}
                                             <span class="badge ${available ? (v.stock_actual <= v.stock_minimo ? 'bg-danger' : 'bg-success') : 'bg-secondary'} ms-1">
                                                 ${v.stock_actual} disp.
                                             </span>
@@ -146,7 +158,7 @@ async function loadCatalog(query = '', idCategoria = '') {
         container.innerHTML = html;
     } catch (err) {
         container.innerHTML = `
-            <div class="alert alert-danger py-2 small">Error al cargar productos: ${err.message}</div>
+            <div class="alert alert-danger py-2 small">Error al cargar productos: ${escapeHtml(err.message)}</div>
         `;
     }
 }
@@ -504,8 +516,8 @@ async function iniciarCamaraScanner(cameraId = null) {
             const devices = await Html5Qrcode.getCameras();
             if (devices && devices.length > 0) {
                 selectCam.innerHTML = devices.map(d => `
-                    <option value="${d.id}" ${cameraId === d.id ? 'selected' : ''}>
-                        ${d.label || `Cámara ${d.id.substring(0, 5)}`}
+                    <option value="${escapeHtml(d.id)}" ${cameraId === d.id ? 'selected' : ''}>
+                        ${escapeHtml(d.label || `Cámara ${String(d.id).substring(0, 5)}`)}
                     </option>
                 `).join('');
             }

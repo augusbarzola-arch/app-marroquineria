@@ -85,8 +85,18 @@
                                 <div class="form-text">Usado para el escáner de código de barras (no admite duplicados).</div>
                             </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold">Categoría <span class="text-danger">*</span></label>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Categoría General (Género)</label>
+                                <select id="prod-genero" class="form-select">
+                                    <option value="">Sin asignar (elegir luego)</option>
+                                    <option value="mujer">Mujer</option>
+                                    <option value="hombre">Hombre</option>
+                                    <option value="unisex">Unisex / Ambos</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Categoría de Producto <span class="text-danger">*</span></label>
                                 <select id="prod-categoria" class="form-select" required>
                                     <option value="" disabled selected>Seleccione categoría...</option>
                                     {% for c in categorias %}
@@ -95,7 +105,7 @@
                                 </select>
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label class="form-label fw-semibold">Material <span class="text-danger">*</span></label>
                                 <select id="prod-material" class="form-select" required>
                                     <option value="" disabled selected>Seleccione material...</option>
@@ -373,6 +383,18 @@
             if (data.sku) document.getElementById("prod-sku").value = data.sku;
             if (data.descripcion) document.getElementById("prod-descripcion").value = data.descripcion;
 
+            const generoSel = document.getElementById("prod-genero");
+            if (generoSel && !generoSel.value && data.nombre_producto) {
+                const nomLower = data.nombre_producto.toLowerCase();
+                if (/unisex/.test(nomLower)) {
+                    generoSel.value = "unisex";
+                } else if (/(hombre|caballero|masculin)/.test(nomLower)) {
+                    generoSel.value = "hombre";
+                } else if (/(mujer|dama|femenin|cartera|bandolera)/.test(nomLower)) {
+                    generoSel.value = "mujer";
+                }
+            }
+
             if (data.precio_costo && data.precio_costo > 0) {
                 document.getElementById("prod-costo").value = data.precio_costo;
                 aplicarMargen(margenActivo); // 100% o 140% según botón activo
@@ -499,6 +521,12 @@
         }
     }
 
+    function isSafeImageUrl(url) {
+        if (!url || typeof url !== "string") return false;
+        const clean = url.trim();
+        return /^https?:\/\//i.test(clean) || (clean.startsWith("/static/uploads/") && !clean.includes(".."));
+    }
+
     // 4. Galería de Fotos
     function actualizarGaleria() {
         const contenedor = document.getElementById("galeria-preview");
@@ -514,10 +542,13 @@
             return;
         }
 
-        contenedor.innerHTML = imagenesCargadas.map((url, idx) => `
+        const esc = window.escapeHtml || (s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+        contenedor.innerHTML = imagenesCargadas.map((url, idx) => {
+            const safeSrc = isSafeImageUrl(url) ? esc(url.trim()) : '/static/img/logo.jpg';
+            return `
             <div class="col-6 col-md-4 position-relative">
                 <div class="card h-100 border ${idx === 0 ? 'border-primary border-2 shadow-sm' : ''} overflow-hidden">
-                    <img src="${url}" class="card-img-top" style="height: 110px; object-fit: contain; background: #fff;" alt="Foto ${idx + 1}" onerror="this.src='/static/img/logo.jpg'">
+                    <img src="${safeSrc}" class="card-img-top" style="height: 110px; object-fit: contain; background: #fff;" alt="Foto ${idx + 1}" onerror="this.src='/static/img/logo.jpg'">
                     <div class="p-1.5 d-flex justify-content-between align-items-center bg-body-tertiary">
                         <button type="button" class="btn btn-xs ${idx === 0 ? 'btn-primary' : 'btn-outline-secondary'}" onclick="hacerPortada(${idx})" title="Hacer Portada">
                             <i class="bi bi-star${idx === 0 ? '-fill' : ''}"></i> ${idx === 0 ? 'Portada' : ''}
@@ -528,7 +559,7 @@
                     </div>
                 </div>
             </div>
-        `).join("");
+        `;}).join("");
     }
 
     function hacerPortada(idx) {
@@ -547,11 +578,14 @@
     function agregarFotoManual() {
         const input = document.getElementById("input-add-img-url");
         const url = input.value.trim();
-        if (url) {
-            imagenesCargadas.push(url);
-            actualizarGaleria();
-            input.value = "";
+        if (!url) return;
+        if (!isSafeImageUrl(url)) {
+            alert("Ingresá una URL de imagen válida (https:// o http://).");
+            return;
         }
+        imagenesCargadas.push(url);
+        actualizarGaleria();
+        input.value = "";
     }
 
     async function subirFotoLocal(input) {
@@ -590,6 +624,7 @@
 
         const nombre = document.getElementById("prod-nombre").value.trim();
         const sku = document.getElementById("prod-sku").value.trim() || null;
+        const genero = document.getElementById("prod-genero").value || null;
         const categoria = parseInt(document.getElementById("prod-categoria").value);
         const material = parseInt(document.getElementById("prod-material").value);
         const descripcion = document.getElementById("prod-descripcion").value.trim() || null;
@@ -627,6 +662,7 @@
             sku: sku,
             nombre_producto: nombre,
             descripcion: descripcion,
+            genero: genero,
             id_categoria: categoria,
             id_material: material,
             precio_costo: costo,

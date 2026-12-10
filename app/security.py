@@ -7,11 +7,13 @@ Utilidades de seguridad para C&F Multitienda:
 
 import hmac
 import hashlib
+import ipaddress
 import secrets
 import time
 import bcrypt
 from typing import Optional, Dict, Tuple
 from pathlib import Path
+from urllib.parse import urlparse
 from fastapi import UploadFile, HTTPException, Request
 
 from app.config import settings
@@ -28,8 +30,10 @@ PUBLIC_PREFIXES = (
     "/logout",
 )
 
-# Control simple en memoria de intentos fallidos de login por IP
+# Control en memoria de intentos fallidos de login y rate limits por IP
 _FAILED_LOGINS: Dict[str, list] = {}
+_RATE_LIMITS: Dict[str, Dict[str, list]] = {}
+MAX_RATE_BUCKET_KEYS = 2000
 MAX_LOGIN_ATTEMPTS = 5
 LOGIN_WINDOW_SECONDS = 300  # 5 minutos
 
@@ -51,9 +55,54 @@ def admin_auth_enabled() -> bool:
 
 
 def is_public_path(path: str) -> bool:
+    if path == "/static/uploads/comprobantes" or path.startswith("/static/uploads/comprobantes/"):
+        return False
     if path == "/":
         return True
     return any(path == prefix or path.startswith(prefix + "/") for prefix in PUBLIC_PREFIXES)
+
+
+def is_safe_next_url(next_url: Optional[str]) -> str:
+    """Valida redirecciones internas post-login para evitar open redirects."""
+    if not next_url:
+        return "/dashboard"
+    candidate = next_url.strip()
+    if (
+        not candidate.startswith("/")
+        or candidate.startswith("//")
+        or "\\" in candidate
+        or "\r" in candidate
+        or "\n" in candidate
+        or "://" in candidate
+    ):
+        return "/dashboard"
+    return candidate
+
+
+def is_safe_image_url(url: str) -> bool:
+    """Permite únicamente URLs de imágenes seguras (http/https o subidas locales)."""
+    if not url or not isinstance(url, str):
+        return False
+    clean = url.strip()
+    if clean.startswith("/static/uploads/"):
+        return ".." not in clean and "\r" not in clean and "\n" not in clean
+    parsed = urlparse(clean)
+    return parsed.scheme in ("https", "http") and bool(parsed.netloc)
+
+
+def verify_same_origin(request: Request) -> bool:
+    """Protección CSRF para mutaciones del panel: exige que Origin/Referer coincida con el host actual."""
+    origin = request.headers.get("origin")
+    referer = request.headers.get("referer")
+    header_val = origin or referer
+    if not header_val:
+        return True
+
+    parsed = urlparse(header_val.strip())
+    req_host = (request.headers.get("host") or request.url.netloc or "").split(":")[0].strip().lower()
+    base_host = urlparse(settings.BASE_URL or "").hostname or ""
+    allowed_hosts = {h for h in (req_host, base_host.lower()) if h}
+    return bool(parsed.hostname and parsed.hostname.lower() in allowed_hosts)
 
 
 def create_session_token(username: str) -> str:
@@ -110,6 +159,11 @@ def check_login_rate_limit(client_ip: str) -> None:
 
 def record_failed_login(client_ip: str) -> None:
     now = time.time()
+    if len(_FAILED_LOGINS) > MAX_RATE_BUCKET_KEYS:
+        for k in list(_FAILED_LOGINS.keys()):
+            _FAILED_LOGINS[k] = [t for t in _FAILED_LOGINS[k] if now - t < LOGIN_WINDOW_SECONDS]
+            if not _FAILED_LOGINS[k]:
+                del _FAILED_LOGINS[k]
     attempts = [t for t in _FAILED_LOGINS.get(client_ip, []) if now - t < LOGIN_WINDOW_SECONDS]
     attempts.append(now)
     _FAILED_LOGINS[client_ip] = attempts
@@ -119,10 +173,57 @@ def clear_failed_logins(client_ip: str) -> None:
     _FAILED_LOGINS.pop(client_ip, None)
 
 
+def check_rate_limit(
+    bucket: str,
+    key: str,
+    max_requests: int,
+    window_seconds: int,
+    detail: str = "Demasiadas solicitudes. Intentá nuevamente en unos minutos.",
+) -> None:
+    """Limitador por ventana deslizante en memoria con poda automática."""
+    now = time.time()
+    store = _RATE_LIMITS.setdefault(bucket, {})
+    if len(store) > MAX_RATE_BUCKET_KEYS:
+        for k in list(store.keys()):
+            fresh = [t for t in store[k] if now - t < window_seconds]
+            if fresh:
+                store[k] = fresh
+            else:
+                del store[k]
+
+    hits = [t for t in store.get(key, []) if now - t < window_seconds]
+    if len(hits) >= max_requests:
+        store[key] = hits
+        raise HTTPException(status_code=429, detail=detail)
+    hits.append(now)
+    store[key] = hits
+
+
+def _parse_valid_ip(raw: Optional[str]) -> Optional[ipaddress._BaseAddress]:
+    if not raw:
+        return None
+    try:
+        return ipaddress.ip_address(raw.strip())
+    except ValueError:
+        return None
+
+
 def get_client_ip(request: Request) -> str:
+    for hdr in ("cf-connecting-ip", "true-client-ip"):
+        ip_obj = _parse_valid_ip(request.headers.get(hdr))
+        if ip_obj is not None:
+            return str(ip_obj)
+
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        candidates = [_parse_valid_ip(part) for part in forwarded.split(",")]
+        valid_ips = [ip for ip in candidates if ip is not None]
+        for ip in reversed(valid_ips):
+            if not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved):
+                return str(ip)
+        if valid_ips:
+            return str(valid_ips[0])
+
     return request.client.host if request.client else "unknown"
 
 

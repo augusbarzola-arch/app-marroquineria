@@ -11,6 +11,7 @@ class EcommerceRepository:
     def get_productos_tienda(
         id_categoria: Optional[int] = None,
         search: Optional[str] = None,
+        genero: Optional[str] = None,
         limit: int = 24,
         offset: int = 0
     ) -> List[Dict[str, Any]]:
@@ -22,6 +23,7 @@ class EcommerceRepository:
                 p.nombre_producto,
                 p.descripcion,
                 p.precio_lista AS precio_base,
+                p.genero,
                 cat.id_categoria,
                 cat.nombre_categoria,
                 mat.nombre_material,
@@ -45,13 +47,18 @@ class EcommerceRepository:
             query += " AND p.id_categoria = %s"
             params.append(id_categoria)
 
+        if genero and genero.strip().lower() in ("hombre", "mujer"):
+            clean_gen = genero.strip().lower()
+            query += " AND p.genero IN (%s, 'unisex')"
+            params.append(clean_gen)
+
         if search:
             query += " AND (p.nombre_producto ILIKE %s OR p.descripcion ILIKE %s OR p.sku ILIKE %s)"
             term = f"%{search.strip()}%"
             params.extend([term, term, term])
 
         query += """
-            GROUP BY p.id_producto, cat.id_categoria, cat.nombre_categoria, mat.nombre_material
+            GROUP BY p.id_producto, p.genero, cat.id_categoria, cat.nombre_categoria, mat.nombre_material
             ORDER BY stock_total DESC, p.id_producto DESC
             LIMIT %s OFFSET %s
         """
@@ -64,7 +71,8 @@ class EcommerceRepository:
     @staticmethod
     def count_productos_tienda(
         id_categoria: Optional[int] = None,
-        search: Optional[str] = None
+        search: Optional[str] = None,
+        genero: Optional[str] = None
     ) -> int:
         """Cuenta total de productos públicos para paginación."""
         query = """
@@ -76,6 +84,10 @@ class EcommerceRepository:
         if id_categoria:
             query += " AND p.id_categoria = %s"
             params.append(id_categoria)
+        if genero and genero.strip().lower() in ("hombre", "mujer"):
+            clean_gen = genero.strip().lower()
+            query += " AND p.genero IN (%s, 'unisex')"
+            params.append(clean_gen)
         if search:
             query += " AND (p.nombre_producto ILIKE %s OR p.descripcion ILIKE %s OR p.sku ILIKE %s)"
             term = f"%{search.strip()}%"
@@ -87,6 +99,32 @@ class EcommerceRepository:
             return row["total"] if row else 0
 
     @staticmethod
+    def get_categorias_tienda(genero: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Obtiene categorías de producto con conteo de artículos (filtradas opcionalmente por género)."""
+        params = []
+        join_filter = ""
+        if genero and genero.strip().lower() in ("hombre", "mujer"):
+            clean_gen = genero.strip().lower()
+            join_filter = " AND p.genero IN (%s, 'unisex')"
+            params.append(clean_gen)
+
+        query = f"""
+            SELECT
+                c.id_categoria,
+                c.nombre_categoria,
+                c.descripcion,
+                COUNT(p.id_producto) AS cantidad_productos
+            FROM categoria c
+            LEFT JOIN producto p
+                ON p.id_categoria = c.id_categoria{join_filter}
+            GROUP BY c.id_categoria, c.nombre_categoria, c.descripcion
+            ORDER BY c.id_categoria ASC
+        """
+        with get_db_cursor() as cur:
+            cur.execute(query, tuple(params))
+            return [dict(r) for r in cur.fetchall()]
+
+    @staticmethod
     def get_producto_detalle(id_producto: int) -> Optional[Dict[str, Any]]:
         """Obtiene la ficha técnica completa del producto, sus variantes con stock y su galería."""
         prod_query = """
@@ -96,6 +134,7 @@ class EcommerceRepository:
                 p.nombre_producto,
                 p.descripcion,
                 p.precio_lista AS precio_base,
+                p.genero,
                 cat.id_categoria,
                 cat.nombre_categoria,
                 mat.nombre_material

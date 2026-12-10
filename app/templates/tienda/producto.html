@@ -32,7 +32,12 @@
     <nav aria-label="breadcrumb" class="mb-3 mb-md-4">
         <ol class="breadcrumb small flex-wrap">
             <li class="breadcrumb-item"><a href="/tienda" class="text-decoration-none text-muted">Tienda</a></li>
+            {% if producto.genero in ('hombre', 'mujer') %}
+            <li class="breadcrumb-item"><a href="/tienda?genero={{ producto.genero }}" class="text-decoration-none text-muted">{{ 'Mujer' if producto.genero == 'mujer' else 'Hombre' }}</a></li>
+            <li class="breadcrumb-item"><a href="/tienda?genero={{ producto.genero }}&categoria={{ producto.id_categoria }}" class="text-decoration-none text-muted">{{ producto.nombre_categoria }}</a></li>
+            {% else %}
             <li class="breadcrumb-item"><a href="/tienda?categoria={{ producto.id_categoria }}" class="text-decoration-none text-muted">{{ producto.nombre_categoria }}</a></li>
+            {% endif %}
             <li class="breadcrumb-item active text-dark text-truncate" style="max-width: 220px;" aria-current="page">{{ producto.nombre_producto }}</li>
         </ol>
     </nav>
@@ -41,9 +46,23 @@
         <!-- Columna Izquierda: Galería de Fotos -->
         <div class="col-lg-7">
             <div class="bg-white border rounded-3 overflow-hidden p-3">
-                <div class="main-image-container position-relative bg-light rounded-3 d-flex align-items-center justify-content-center">
+                <div id="main-image-box" class="main-image-container position-relative bg-light rounded-3 d-flex align-items-center justify-content-center {% if producto.imagenes and producto.imagenes|length > 0 %}cf-media-box cf-skeleton{% endif %}">
                     {% if producto.imagenes and producto.imagenes|length > 0 %}
-                    <img id="main-product-img" src="{{ producto.imagenes[0].url_imagen }}" alt="{{ producto.nombre_producto }}" class="img-fluid" style="object-fit: contain; width: 100%;">
+                    <img id="main-product-img"
+                         src="{{ producto.imagenes[0].url_imagen }}"
+                         alt="{{ producto.nombre_producto }}"
+                         class="img-fluid cf-progressive-img"
+                         decoding="async"
+                         fetchpriority="high"
+                         style="object-fit: contain; width: 100%;">
+                    {% if producto.imagenes|length > 1 %}
+                    <button type="button" class="btn btn-light btn-sm rounded-circle position-absolute top-50 start-0 translate-middle-y ms-2 shadow-sm" style="width: 36px; height: 36px;" onclick="stepMainImage(-1)" aria-label="Foto anterior">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <button type="button" class="btn btn-light btn-sm rounded-circle position-absolute top-50 end-0 translate-middle-y me-2 shadow-sm" style="width: 36px; height: 36px;" onclick="stepMainImage(1)" aria-label="Siguiente foto">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    {% endif %}
                     {% else %}
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-bag-check fs-1 text-secondary opacity-50"></i>
@@ -54,10 +73,15 @@
 
                 <!-- Miniaturas si hay más de 1 imagen -->
                 {% if producto.imagenes and producto.imagenes|length > 1 %}
-                <div class="d-flex gap-2 mt-3 overflow-auto pb-2">
+                <div class="d-flex gap-2 mt-3 overflow-auto no-scrollbar pb-2">
                     {% for img in producto.imagenes %}
-                    <button type="button" class="btn p-0 border rounded-2 overflow-hidden thumb-btn {% if loop.first %}border-dark border-2{% endif %}" onclick="changeMainImage('{{ img.url_imagen }}', this)" style="width: 70px; height: 70px; flex-shrink: 0;">
-                        <img src="{{ img.url_imagen }}" alt="Miniatura" class="w-100 h-100" style="object-fit: cover;">
+                    <button type="button"
+                            class="btn p-0 border rounded-2 overflow-hidden thumb-btn cf-media-box cf-skeleton {% if loop.first %}border-dark border-2{% endif %}"
+                            data-index="{{ loop.index0 }}"
+                            onclick="changeMainImage('{{ img.url_imagen }}', this)"
+                            aria-label="Ver foto {{ loop.index }}"
+                            style="width: 70px; height: 70px; flex-shrink: 0;">
+                        <img src="{{ img.url_imagen }}" alt="Miniatura {{ loop.index }}" class="w-100 h-100 cf-progressive-img" decoding="async" style="object-fit: cover;">
                     </button>
                     {% endfor %}
                 </div>
@@ -99,10 +123,13 @@
                 {% endif %}
 
                 <!-- Selección de Variantes -->
-                <div class="mb-4">
+                <div class="mb-3">
                     <label class="form-label fw-bold small text-uppercase text-secondary">Elegí Color y Tamaño:</label>
                     <div class="row g-2" id="variantes-container">
+                        {% set var_state = namespace(first_selected=false) %}
                         {% for v in producto.variantes %}
+                        {% set should_check = (v.stock_actual > 0 and not var_state.first_selected) %}
+                        {% if should_check %}{% set var_state.first_selected = true %}{% endif %}
                         <div class="col-6">
                             <input type="radio" class="btn-check variant-radio" name="selected_variante" 
                                    id="var-{{ v.id_variante }}" value="{{ v.id_variante }}"
@@ -110,7 +137,7 @@
                                    data-color="{{ v.nombre_color }}"
                                    data-tamano="{{ v.nombre_tamano }}"
                                    {% if v.stock_actual <= 0 %}disabled{% endif %}
-                                   {% if loop.first and v.stock_actual > 0 %}checked{% endif %}>
+                                   {% if should_check %}checked{% endif %}>
                             <label class="btn btn-outline-secondary text-start w-100 p-2 rounded-3 variant-label {% if v.stock_actual <= 0 %}opacity-50 text-decoration-line-through{% endif %}" for="var-{{ v.id_variante }}">
                                 <div class="fw-semibold small text-truncate">{{ v.nombre_color }}</div>
                                 <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.75rem;">
@@ -127,26 +154,40 @@
                     </div>
                 </div>
 
-                <!-- Selector de Cantidad y Botón Comprar -->
-                <div class="row g-2 align-items-center mb-3">
-                    <div class="col-5 col-sm-4">
-                        <label class="form-label small text-muted mb-1">Cantidad:</label>
+                <div id="variant-feedback" class="alert alert-warning d-none py-2 px-3 small rounded-3 mb-3" role="alert"></div>
+
+                <!-- Selector de Cantidad y Botones Comprar -->
+                {% if producto.stock_total > 0 %}
+                <div class="row g-2 align-items-end mb-2">
+                    <div class="col-4 col-sm-3">
+                        <label for="input-cantidad" class="form-label small text-muted mb-1">Cantidad:</label>
                         <div class="input-group input-group-sm">
-                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(-1)">-</button>
-                            <input type="number" id="input-cantidad" class="form-control text-center fw-bold" value="1" min="1" max="10">
-                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(1)">+</button>
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(-1)" aria-label="Restar cantidad">-</button>
+                            <input type="number" id="input-cantidad" class="form-control text-center fw-bold" value="1" min="1" max="50" aria-label="Cantidad">
+                            <button class="btn btn-outline-secondary" type="button" onclick="adjustQty(1)" aria-label="Sumar cantidad">+</button>
                         </div>
                     </div>
-                    <div class="col-7 col-sm-8 pt-3">
-                        <button type="button" id="btn-add-cart" class="btn btn-brand w-100 py-2 rounded-pill shadow-sm" onclick="addToCart()">
+                    <div class="col-8 col-sm-9">
+                        <button type="button" id="btn-add-cart" class="btn btn-brand w-100 py-2 rounded-pill shadow-sm" onclick="addToCart(false)">
                             <i class="bi bi-bag-plus me-1"></i> Agregar al Carrito
                         </button>
                     </div>
                 </div>
+                <div class="d-grid mb-3">
+                    <button type="button" id="btn-buy-now" class="btn btn-success rounded-pill fw-bold py-2 shadow-sm" onclick="addToCart(true)">
+                        <i class="bi bi-lightning-charge-fill me-1"></i> Comprar ahora
+                    </button>
+                </div>
+                {% else %}
+                <div class="alert alert-secondary small rounded-3 mb-3">
+                    <i class="bi bi-hourglass-split me-1"></i>
+                    Este artículo se encuentra sin stock en este momento. Podés consultarnos por WhatsApp cuándo vuelve a entrar.
+                </div>
+                {% endif %}
 
                 <div id="cart-alert-success" class="alert alert-success py-2 px-3 small rounded-3 d-none align-items-center justify-content-between shadow-sm">
                     <span><i class="bi bi-check-circle-fill me-1"></i> ¡Artículo agregado al carrito!</span>
-                    <a href="/tienda/carrito" class="btn btn-sm btn-dark rounded-pill py-0 px-2 fw-semibold">Ver carrito</a>
+                    <a href="/tienda/carrito" class="btn btn-sm btn-dark rounded-pill py-0 px-2 fw-semibold">Finalizar</a>
                 </div>
 
                 <!-- Garantías de Envío y Retiro en Paraná -->
@@ -164,19 +205,45 @@
         </div>
     </div>
 </div>
+
+{% if producto.stock_total > 0 %}
+<!-- Barra fija de compra rápida en celular -->
+<div id="mobile-sticky-buy" class="d-lg-none fixed-bottom bg-white border-top shadow-lg px-3 py-2 d-none" style="z-index: 1030;">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <div style="min-width: 0;">
+            <div class="fw-bold text-success lh-1" style="font-size: 1.05rem;">${{ "{:,.2f}".format(producto.precios.precio_transferencia) }}</div>
+            <small class="text-muted" style="font-size: 0.72rem;">Transf. 20% OFF</small>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <button type="button" class="btn btn-sm btn-pill-unified px-3" onclick="addToCart(false)">
+                <i class="bi bi-bag-plus"></i> Agregar
+            </button>
+            <button type="button" class="btn btn-sm btn-success rounded-pill fw-bold px-3" onclick="addToCart(true)">
+                Comprar
+            </button>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
     const productoData = {
         id_producto: {{ producto.id_producto }},
-        sku: "{{ (producto.sku or ('PROD-' ~ producto.id_producto)) | replace('"', '\\"') }}",
-        nombre_producto: "{{ producto.nombre_producto | replace('"', '\\"') }}",
+        sku: {{ (producto.sku or ('PROD-' ~ producto.id_producto)) | tojson }},
+        nombre_producto: {{ producto.nombre_producto | tojson }},
         precio_base: {{ producto.precios.precio_base }},
         precio_lista_web: {{ producto.precios.precio_lista_web }},
         precio_transferencia: {{ producto.precios.precio_transferencia }},
-        imagen: "{{ producto.imagenes[0].url_imagen if producto.imagenes else '' }}"
+        imagen: {{ (producto.imagenes[0].url_imagen if producto.imagenes else '') | tojson }}
     };
+    const galleryImages = [
+        {% for img in producto.imagenes %}
+        {{ img.url_imagen | tojson }}{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ];
+    let currentImgIndex = 0;
 
     document.addEventListener('DOMContentLoaded', function() {
         if (typeof window.cfTrackMetaEvent === 'function') {
@@ -189,25 +256,77 @@
                 num_items: 1
             });
         }
+
+        const stickyBar = document.getElementById('mobile-sticky-buy');
+        const mainBtn = document.getElementById('btn-add-cart');
+        if (stickyBar && mainBtn && 'IntersectionObserver' in window) {
+            const obs = new IntersectionObserver((entries) => {
+                const entry = entries[0];
+                if (!entry.isIntersecting) {
+                    stickyBar.classList.remove('d-none');
+                    document.body.classList.add('has-sticky-buy');
+                } else {
+                    stickyBar.classList.add('d-none');
+                    document.body.classList.remove('has-sticky-buy');
+                }
+            }, { threshold: 0.1 });
+            obs.observe(mainBtn);
+        }
     });
 
     function changeMainImage(url, btn) {
-        document.getElementById('main-product-img').src = url;
+        const img = document.getElementById('main-product-img');
+        const box = document.getElementById('main-image-box');
+        if (img && box && img.getAttribute('src') !== url) {
+            img.classList.remove('is-loaded');
+            box.classList.remove('is-loaded');
+            const onReady = () => {
+                img.classList.add('is-loaded');
+                box.classList.add('is-loaded');
+            };
+            img.addEventListener('load', onReady, { once: true });
+            img.addEventListener('error', onReady, { once: true });
+            img.src = url;
+            if (img.complete) onReady();
+        }
         document.querySelectorAll('.thumb-btn').forEach(b => b.classList.remove('border-dark', 'border-2'));
-        btn.classList.add('border-dark', 'border-2');
+        if (btn) {
+            btn.classList.add('border-dark', 'border-2');
+            if (btn.dataset && btn.dataset.index !== undefined) {
+                currentImgIndex = parseInt(btn.dataset.index) || 0;
+            }
+        }
+    }
+
+    function stepMainImage(delta) {
+        if (!galleryImages || galleryImages.length <= 1) return;
+        currentImgIndex = (currentImgIndex + delta + galleryImages.length) % galleryImages.length;
+        const btn = document.querySelector(`.thumb-btn[data-index="${currentImgIndex}"]`);
+        changeMainImage(galleryImages[currentImgIndex], btn);
     }
 
     function adjustQty(delta) {
         const input = document.getElementById('input-cantidad');
+        if (!input) return;
         let current = parseInt(input.value) || 1;
-        current = Math.max(1, current + delta);
+        current = Math.max(1, Math.min(50, current + delta));
         input.value = current;
     }
 
-    function addToCart() {
+    function showVariantFeedback(msg) {
+        const fb = document.getElementById('variant-feedback');
+        if (!fb) return;
+        fb.textContent = msg;
+        fb.classList.remove('d-none');
+    }
+
+    function addToCart(goToCheckout = false) {
+        const fb = document.getElementById('variant-feedback');
+        if (fb) fb.classList.add('d-none');
+
         const selectedRadio = document.querySelector('input[name="selected_variante"]:checked');
         if (!selectedRadio) {
-            alert('Por favor elegí una combinación de color y talle disponible.');
+            showVariantFeedback('Por favor elegí una combinación de color y talle disponible.');
             return;
         }
 
@@ -215,10 +334,11 @@
         const stockDisp = parseInt(selectedRadio.dataset.stock);
         const color = selectedRadio.dataset.color;
         const tamano = selectedRadio.dataset.tamano;
-        const cantidad = parseInt(document.getElementById('input-cantidad').value) || 1;
+        const qtyInput = document.getElementById('input-cantidad');
+        const cantidad = qtyInput ? (parseInt(qtyInput.value) || 1) : 1;
 
         if (cantidad > stockDisp) {
-            alert(`Solo hay ${stockDisp} unidad(es) disponible(s) en este momento.`);
+            showVariantFeedback(`Solo hay ${stockDisp} unidad(es) disponible(s) en este momento.`);
             return;
         }
 
@@ -227,7 +347,7 @@
 
         if (existingIdx > -1) {
             if (cart[existingIdx].cantidad + cantidad > stockDisp) {
-                alert(`No podés agregar más de ${stockDisp} unidades disponibles de esta variante.`);
+                showVariantFeedback(`No podés agregar más de ${stockDisp} unidades disponibles de esta variante.`);
                 return;
             }
             cart[existingIdx].cantidad += cantidad;
@@ -260,14 +380,24 @@
             });
         }
 
-        // Feedback
+        if (goToCheckout) {
+            window.location.href = '/tienda/carrito';
+            return;
+        }
+
+        // Feedback + abrir mini-carrito deslizable
         const alertBox = document.getElementById('cart-alert-success');
-        alertBox.classList.remove('d-none');
-        alertBox.classList.add('d-flex');
-        setTimeout(() => {
-            alertBox.classList.remove('d-flex');
-            alertBox.classList.add('d-none');
-        }, 5000);
+        if (alertBox) {
+            alertBox.classList.remove('d-none');
+            alertBox.classList.add('d-flex');
+            setTimeout(() => {
+                alertBox.classList.remove('d-flex');
+                alertBox.classList.add('d-none');
+            }, 4000);
+        }
+        if (typeof window.openCartDrawer === 'function') {
+            window.openCartDrawer();
+        }
     }
 </script>
 {% endblock %}

@@ -38,15 +38,27 @@
                 <div class="card-body">
                     <h5 class="fw-bold card-title mb-3 text-secondary">Información del Producto</h5>
                     <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-6 col-md-3">
                             <span class="text-muted d-block small">SKU:</span>
                             <span class="badge bg-info-subtle text-info border border-info-subtle fs-6 mt-1 font-monospace">{{ producto.sku or 'S/D' }}</span>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-6 col-md-3">
+                            <span class="text-muted d-block small">Género:</span>
+                            {% if producto.genero == 'mujer' %}
+                            <span class="badge bg-primary-subtle text-primary-emphasis border fs-6 mt-1">Mujer</span>
+                            {% elif producto.genero == 'hombre' %}
+                            <span class="badge bg-dark-subtle text-dark-emphasis border fs-6 mt-1">Hombre</span>
+                            {% elif producto.genero == 'unisex' %}
+                            <span class="badge bg-success-subtle text-success-emphasis border fs-6 mt-1">Unisex / Ambos</span>
+                            {% else %}
+                            <span class="badge bg-warning-subtle text-warning-emphasis border fs-6 mt-1">Sin asignar</span>
+                            {% endif %}
+                        </div>
+                        <div class="col-6 col-md-3">
                             <span class="text-muted d-block small">Categoría:</span>
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border fs-6 mt-1">{{ producto.nombre_categoria }}</span>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-6 col-md-3">
                             <span class="text-muted d-block small">Material:</span>
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border fs-6 mt-1">{{ producto.nombre_material }}</span>
                         </div>
@@ -89,12 +101,12 @@
                     <div class="small">
                         <span class="text-muted d-block fw-semibold mb-1">Precios Tienda Web:</span>
                         <div class="d-flex justify-content-between">
-                            <span class="text-muted">Lista Web (Tarjetas):</span>
-                            <strong>${{ "%.2f"|format((producto.precio_lista|float * 1.25) * 1.05) }}</strong>
+                            <span class="text-muted">Lista Web (Tarjetas / MP):</span>
+                            <strong>${{ "%.2f"|format(producto.precio_lista|float) }}</strong>
                         </div>
                         <div class="d-flex justify-content-between text-success">
                             <span>Transferencia (20% OFF):</span>
-                            <strong>${{ "%.2f"|format(((producto.precio_lista|float * 1.25) * 1.05) * 0.80) }}</strong>
+                            <strong>${{ "%.2f"|format(producto.precio_lista|float * 0.80) }}</strong>
                         </div>
                     </div>
                 </div>

@@ -32,7 +32,7 @@ DECLARE
     -- Allowlist de columnas visibles para anon en producto
     public_cols text[] := ARRAY[
         'id_producto','sku','nombre_producto','descripcion','precio_lista',
-        'id_categoria','id_material','imagen','imagen_url','foto','foto_url',
+        'id_categoria','id_material','genero','imagen','imagen_url','foto','foto_url',
         'activo','is_active','publicado','visible'
     ];
     -- Columnas que anon nunca debe ver

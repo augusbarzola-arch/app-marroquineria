@@ -1,6 +1,21 @@
 from decimal import Decimal
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+GENEROS_VALIDOS = ("hombre", "mujer", "unisex")
+
+
+def normalize_genero(value: Optional[str]) -> Optional[str]:
+    """Normaliza y valida el género general de un producto."""
+    if value is None:
+        return None
+    cleaned = str(value).strip().lower()
+    if not cleaned:
+        return None
+    if cleaned not in GENEROS_VALIDOS:
+        raise ValueError(f"Género inválido: '{value}'. Valores permitidos: {', '.join(GENEROS_VALIDOS)}.")
+    return cleaned
 
 
 class ProductoBase(BaseModel):
@@ -11,6 +26,12 @@ class ProductoBase(BaseModel):
     precio_lista: Decimal = Field(..., ge=Decimal("0.00"), description="Precio de venta de lista (>= 0)")
     id_categoria: int = Field(..., gt=0, description="ID de la categoría")
     id_material: int = Field(..., gt=0, description="ID del material")
+    genero: Optional[str] = Field(None, description="Género general: hombre, mujer o unisex")
+
+    @field_validator("genero", mode="before")
+    @classmethod
+    def validate_genero(cls, v: Optional[str]) -> Optional[str]:
+        return normalize_genero(v)
 
 
 class ProductoCreate(ProductoBase):
@@ -19,6 +40,15 @@ class ProductoCreate(ProductoBase):
 
 class ProductoUpdate(ProductoBase):
     pass
+
+
+class ProductoGeneroUpdate(BaseModel):
+    genero: Optional[str] = Field(None, description="Género general: hombre, mujer, unisex o null")
+
+    @field_validator("genero", mode="before")
+    @classmethod
+    def validate_genero(cls, v: Optional[str]) -> Optional[str]:
+        return normalize_genero(v)
 
 
 class ProductoResponse(ProductoBase):

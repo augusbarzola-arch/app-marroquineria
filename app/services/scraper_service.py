@@ -1,12 +1,17 @@
 import re
 import json
+import socket
+import ipaddress
 import logging
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 from typing import Dict, Any, List
 import httpx
 from bs4 import BeautifulSoup
 
 logger = logging.getLogger("app.services.scraper")
+
+MAX_SCRAPER_HTML_BYTES = 5 * 1024 * 1024
+MAX_SCRAPER_REDIRECTS = 5
 
 
 class ScraperService:
@@ -60,6 +65,50 @@ class ScraperService:
         return full if full.startswith("https://") else ""
 
     @staticmethod
+    def _validate_public_url(url: str) -> str:
+        """Valida que la URL sea HTTP(S) pública y no apunte a redes privadas o loopback (anti-SSRF)."""
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            raise ValueError("Solo se permiten enlaces http:// o https://.")
+
+        host = (parsed.hostname or "").strip().lower()
+        if not host:
+            raise ValueError("La URL ingresada no tiene un dominio válido.")
+
+        if host == "localhost" or host.endswith(".local") or host.endswith(".internal"):
+            raise ValueError("Destino no permitido por política de seguridad.")
+
+        try:
+            port = parsed.port
+        except ValueError:
+            raise ValueError("Puerto de URL inválido.")
+        if port not in (None, 80, 443):
+            raise ValueError("Solo se permiten puertos web estándar (80 o 443).")
+
+        try:
+            addr_infos = socket.getaddrinfo(host, port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+        except socket.gaierror as e:
+            raise ValueError(f"No se pudo resolver el dominio del proveedor: {e}")
+
+        if not addr_infos:
+            raise ValueError("No se encontraron direcciones IP válidas para el dominio.")
+
+        for info in addr_infos:
+            ip_str = info[4][0].split("%")[0]
+            ip_obj = ipaddress.ip_address(ip_str)
+            if (
+                ip_obj.is_private
+                or ip_obj.is_loopback
+                or ip_obj.is_link_local
+                or ip_obj.is_multicast
+                or ip_obj.is_reserved
+                or ip_obj.is_unspecified
+            ):
+                raise ValueError("Dirección IP privada o reservada no permitida.")
+
+        return url
+
+    @staticmethod
     def extraer_datos_producto(url: str) -> Dict[str, Any]:
         """
         Visita la URL del proveedor y extrae automáticamente título, código/SKU,
@@ -70,12 +119,39 @@ class ScraperService:
         if not url.startswith("http://") and not url.startswith("https://"):
             url = f"https://{url}"
 
+        current_url = ScraperService._validate_public_url(url)
+
         try:
-            with httpx.Client(headers=ScraperService.HEADERS, follow_redirects=True, timeout=15) as client:
-                res = client.get(url)
-                if res.status_code != 200:
-                    raise ValueError(f"El sitio respondió con código de estado HTTP {res.status_code}")
-                html = res.text
+            with httpx.Client(headers=ScraperService.HEADERS, follow_redirects=False, timeout=15) as client:
+                html = ""
+                for _ in range(MAX_SCRAPER_REDIRECTS + 1):
+                    with client.stream("GET", current_url) as res:
+                        if res.status_code in (301, 302, 303, 307, 308):
+                            location = res.headers.get("location")
+                            if not location:
+                                raise ValueError("Redirección sin destino válido.")
+                            current_url = ScraperService._validate_public_url(urljoin(current_url, location))
+                            continue
+
+                        if res.status_code != 200:
+                            raise ValueError(f"El sitio respondió con código de estado HTTP {res.status_code}")
+
+                        chunks = []
+                        total_bytes = 0
+                        for chunk in res.iter_bytes(chunk_size=65536):
+                            total_bytes += len(chunk)
+                            if total_bytes > MAX_SCRAPER_HTML_BYTES:
+                                raise ValueError("La página del proveedor excede el tamaño máximo permitido (5 MB).")
+                            chunks.append(chunk)
+
+                        encoding = res.encoding or "utf-8"
+                        html = b"".join(chunks).decode(encoding, errors="replace")
+                        url = current_url
+                        break
+                else:
+                    raise ValueError("Demasiadas redirecciones al intentar acceder al proveedor.")
+        except ValueError:
+            raise
         except Exception as e:
             logger.error("Error al acceder a la URL %s: %s", url, e)
             raise ValueError(f"No se pudo conectar a la página del proveedor: {e}")

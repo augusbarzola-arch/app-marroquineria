@@ -1,9 +1,11 @@
 import os
 import hmac
+import html
 import hashlib
 import secrets
 import uuid
 import logging
+import time
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, List, Optional
@@ -45,14 +47,13 @@ class EcommerceService:
     @staticmethod
     def calcular_precios(precio_base: Decimal) -> Dict[str, Decimal]:
         """
-        Calcula la estructura de precios para la tienda web:
-        - Precio Lista Web: (Precio Base * 1.25) * 1.05
+        Calcula la estructura de precios para la tienda web (sin recargos extra):
+        - Precio Lista Web: igual al Precio de Lista base
         - Precio Transferencia: Precio Lista Web * 0.80 (20% OFF)
         - Ahorro Transferencia: Precio Lista Web - Precio Transferencia
         """
-        base = Decimal(str(precio_base))
-        # Precio de lista web (+25% financiero y +5% logístico)
-        lista_web = ((base * Decimal("1.25")) * Decimal("1.05")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        base = Decimal(str(precio_base)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        lista_web = base
         # Precio abonando por transferencia (20% de descuento directo sobre el precio de lista web)
         transferencia = (lista_web * Decimal("0.80")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         ahorro = (lista_web - transferencia).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -413,42 +414,53 @@ class EcommerceService:
     # =========================================================================
 
     @staticmethod
-    def procesar_webhook_mercadopago(payload: dict, x_signature: Optional[str] = None) -> Dict[str, Any]:
+    def procesar_webhook_mercadopago(
+        payload: dict,
+        x_signature: Optional[str] = None,
+        x_request_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """
-        Procesa la notificación de pago de Mercado Pago de forma idempotente y atómica:
+        Procesa la notificación de pago de Mercado Pago de forma segura, idempotente y atómica:
+        - Verifica token real de MP y firma x-signature antes de tocar la base de datos.
         - Verifica unicidad del evento para evitar procesamientos duplicados.
         - Bloquea filas de variante_producto con FOR UPDATE para prevenir sobreventa.
-        - Descuenta stock y asienta la venta oficial en la tabla 'venta'.
         """
         event_id = str(payload.get("id") or payload.get("data", {}).get("id") or uuid.uuid4().hex)
         event_type = payload.get("type") or payload.get("action") or "payment"
-
-        # 1. Garantía de Idempotencia
-        if EcommerceRepository.existe_webhook_log(event_id):
-            logger.info("Webhook %s ya fue procesado con anterioridad (Idempotente).", event_id)
-            return {"status": "already_processed", "event_id": event_id}
-
-        # Guardar en log de eventos
-        EcommerceRepository.guardar_webhook_log(event_id, event_type, payload)
 
         payment_id = payload.get("data", {}).get("id") or payload.get("id")
         if not payment_id:
             return {"status": "no_payment_id"}
 
-        # 1b. Rechazar webhooks si no hay token real de MP y validar firma si MP_WEBHOOK_SECRET está configurado
+        # 1. Rechazar webhooks si no hay token real de MP y validar firma ANTES de escribir en BD
         if (not settings.MP_ACCESS_TOKEN) or settings.MP_ACCESS_TOKEN.startswith("TEST-00000000"):
             logger.warning("Webhook MP rechazado: no hay MP_ACCESS_TOKEN real configurado.")
             return {"status": "unconfigured_mp_token"}
 
         if settings.MP_WEBHOOK_SECRET:
-            # Validación HMAC básica sobre x-signature (ts=...,v1=...)
             if not x_signature:
                 logger.warning("Webhook MP rechazado por falta de encabezado x-signature.")
                 return {"status": "missing_signature"}
-            sig_parts = dict(part.split("=", 1) for part in x_signature.split(",") if "=" in part)
+            sig_parts = {}
+            for part in x_signature.split(","):
+                if "=" in part:
+                    k, _, v = part.partition("=")
+                    sig_parts[k.strip().lower()] = v.strip()
             v1 = sig_parts.get("v1", "")
             ts = sig_parts.get("ts", "")
-            manifest = f"id:{payment_id};ts:{ts};"
+            if ts.isdigit():
+                ts_num = float(ts)
+                if ts_num > 1e12:
+                    ts_num /= 1000.0
+                if abs(time.time() - ts_num) > 900:
+                    logger.warning("Webhook MP rechazado: timestamp expirado (%s) para pago %s.", ts, payment_id)
+                    return {"status": "expired_signature"}
+
+            manifest = (
+                f"id:{payment_id};request-id:{x_request_id};ts:{ts};"
+                if x_request_id
+                else f"id:{payment_id};ts:{ts};"
+            )
             expected = hmac.new(
                 settings.MP_WEBHOOK_SECRET.encode("utf-8"),
                 manifest.encode("utf-8"),
@@ -457,6 +469,14 @@ class EcommerceService:
             if not v1 or not hmac.compare_digest(v1, expected):
                 logger.warning("Webhook MP rechazado: firma x-signature inválida para pago %s.", payment_id)
                 return {"status": "invalid_signature"}
+
+        # 1b. Garantía de Idempotencia (solo después de validar autenticidad)
+        if EcommerceRepository.existe_webhook_log(event_id):
+            logger.info("Webhook %s ya fue procesado con anterioridad (Idempotente).", event_id)
+            return {"status": "already_processed", "event_id": event_id}
+
+        # Guardar en log de eventos
+        EcommerceRepository.guardar_webhook_log(event_id, event_type, payload)
 
         # 2. Consultar el pago real en la API oficial de Mercado Pago (sin fallback auto-aprobado)
         sdk = mercadopago.SDK(settings.MP_ACCESS_TOKEN)
@@ -696,16 +716,19 @@ class EcommerceService:
             from email.mime.multipart import MIMEMultipart
 
             msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"🔔 ¡Nueva Venta Web Aprobada! - {codigo}"
+            safe_codigo = html.escape(str(codigo))
+            safe_cliente = html.escape(str(cliente))
+            safe_metodo = html.escape(str(metodo))
+            msg["Subject"] = f"🔔 ¡Nueva Venta Web Aprobada! - {safe_codigo}"
             msg["From"] = settings.SMTP_USER
             msg["To"] = settings.NOTIFICATION_EMAIL
 
             cuerpo = f"""
             <h3>¡Felicitaciones! Tenés una nueva venta online confirmada</h3>
-            <p><strong>Código de Pedido:</strong> {codigo}</p>
-            <p><strong>Cliente:</strong> {cliente}</p>
+            <p><strong>Código de Pedido:</strong> {safe_codigo}</p>
+            <p><strong>Cliente:</strong> {safe_cliente}</p>
             <p><strong>Monto Total:</strong> ${monto:,.2f}</p>
-            <p><strong>Método de Pago:</strong> {metodo}</p>
+            <p><strong>Método de Pago:</strong> {safe_metodo}</p>
             <p>El stock ha sido descontado automáticamente del sistema y asentado en el POS.</p>
             <p>Podés coordinar el envío por Moto Uber ingresando al panel de administración.</p>
             """

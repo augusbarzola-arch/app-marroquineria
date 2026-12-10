@@ -8,12 +8,14 @@ from fastapi.responses import RedirectResponse, JSONResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings, BASE_DIR
-from app.database import init_db_pool, close_db_pool
+from app.database import init_db_pool, close_db_pool, ensure_schema_migrations
 from app.templating import templates
 from app.security import (
     SESSION_COOKIE_NAME,
     admin_auth_enabled,
     is_public_path,
+    is_safe_next_url,
+    verify_same_origin,
     verify_session_token,
     verify_admin_credentials,
     create_session_token,
@@ -45,6 +47,7 @@ async def lifespan(app: FastAPI):
     settings.upload_path  # asegura creación de app/static/uploads/
     try:
         init_db_pool()
+        ensure_schema_migrations()
         iniciar_scheduler()
     except Exception as e:
         logger.warning(
@@ -76,10 +79,12 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), na
 async def security_and_admin_guard(request: Request, call_next):
     """
     1. Protege todas las rutas de administración y POS cuando ADMIN_PASSWORD está definida.
-    2. Agrega encabezados de seguridad HTTP y asegura UTF-8 en respuestas HTML.
+    2. Protege mutaciones del panel contra CSRF por verificación de Origin/Referer.
+    3. Agrega encabezados de seguridad HTTP, Cache-Control en rutas sensibles y UTF-8.
     """
     path = request.url.path
-    if admin_auth_enabled() and not is_public_path(path):
+    is_public = is_public_path(path)
+    if admin_auth_enabled() and not is_public:
         token = request.cookies.get(SESSION_COOKIE_NAME)
         if not verify_session_token(token):
             accept_hdr = request.headers.get("accept", "").lower()
@@ -89,17 +94,33 @@ async def security_and_admin_guard(request: Request, call_next):
             next_param = quote(path + (f"?{request.url.query}" if request.url.query else ""))
             return RedirectResponse(url=f"/login?next={next_param}", status_code=302)
 
+        if request.method in ("POST", "PUT", "PATCH", "DELETE") and not verify_same_origin(request):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Solicitud bloqueada por protección CSRF (origen inválido)."},
+            )
+
     response = await call_next(request)
     content_type = response.headers.get("content-type", "")
     if content_type.startswith("text/html") and "charset=" not in content_type.lower():
         response.headers["content-type"] = "text/html; charset=utf-8"
+
+    if (not is_public) or path == "/login" or path.startswith("/tienda/pedido/"):
+        response.headers.setdefault("Cache-Control", "no-store, no-cache, must-revalidate, private")
+        response.headers.setdefault("Pragma", "no-cache")
+
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "object-src 'none'; "
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://connect.facebook.net https://unpkg.com; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
         "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
@@ -111,18 +132,26 @@ async def security_and_admin_guard(request: Request, call_next):
     return response
 
 
+def _is_https_request(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme or "").split(",")[0].strip().lower()
+    if proto == "https":
+        return True
+    host = (request.url.hostname or "").lower()
+    return (not settings.DEBUG) and host not in ("127.0.0.1", "localhost", "testserver")
+
+
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
 def login_page(request: Request, next: str = "/dashboard"):
+    safe_next = is_safe_next_url(next)
     if not admin_auth_enabled() or verify_session_token(request.cookies.get(SESSION_COOKIE_NAME)):
-        safe_next = next if next.startswith("/") and not next.startswith("//") else "/dashboard"
         return RedirectResponse(url=safe_next, status_code=302)
-    return templates.TemplateResponse("login.html", {"request": request, "next_url": next, "error": None})
+    return templates.TemplateResponse("login.html", {"request": request, "next_url": safe_next, "error": None})
 
 
 @app.post("/login", response_class=HTMLResponse, include_in_schema=False)
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...), next: str = Form("/dashboard")):
     client_ip = get_client_ip(request)
-    safe_next = next if next.startswith("/") and not next.startswith("//") else "/dashboard"
+    safe_next = is_safe_next_url(next)
     try:
         check_login_rate_limit(client_ip)
     except HTTPException as exc:
@@ -144,13 +173,14 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
         value=token,
         httponly=True,
         samesite="lax",
-        secure=True,
+        secure=_is_https_request(request),
         max_age=86400 * 7,
     )
     return resp
 
 
 @app.get("/logout", include_in_schema=False)
+@app.post("/logout", include_in_schema=False)
 def logout(request: Request):
     resp = RedirectResponse(url="/login", status_code=302)
     resp.delete_cookie(SESSION_COOKIE_NAME)

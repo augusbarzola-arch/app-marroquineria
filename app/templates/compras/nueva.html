@@ -236,8 +236,8 @@ function renderCompraItems() {
             <tr>
                 <td class="text-muted fw-bold">${idx + 1}</td>
                 <td>
-                    <strong>${item.nombre_producto}</strong><br>
-                    <small class="text-secondary">${item.nombre_color} / ${item.nombre_tamano}</small>
+                    <strong>${escapeHtml(item.nombre_producto)}</strong><br>
+                    <small class="text-secondary">${escapeHtml(item.nombre_color)} / ${escapeHtml(item.nombre_tamano)}</small>
                 </td>
                 <td>
                     <input type="number" min="1" class="form-control form-control-sm text-center" 

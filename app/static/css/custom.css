@@ -724,4 +724,38 @@ body.sidebar-open {
     border-color: rgba(0, 0, 0, 0.15) !important;
 }
 
+/* ==========================================================================
+   Skeleton Shimmer Loading (Admin / POS)
+   ========================================================================== */
+.cf-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+}
+.cf-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+        100deg,
+        rgba(255, 255, 255, 0) 15%,
+        rgba(255, 255, 255, 0.24) 50%,
+        rgba(255, 255, 255, 0) 85%
+    );
+    animation: cfShimmerAdmin 1.35s ease-in-out infinite;
+}
+@keyframes cfShimmerAdmin {
+    100% {
+        transform: translateX(100%);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cf-skeleton::after {
+        animation: none !important;
+    }
+}
+
+
 

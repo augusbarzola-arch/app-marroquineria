@@ -5,11 +5,20 @@
 
 {% block content %}
 <div class="container py-2">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 mb-md-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h3 class="h4 h3-md fw-bold mb-0"><i class="bi bi-bag me-2"></i>Tu Carrito de Compras</h3>
         <a href="/tienda" class="btn btn-sm btn-outline-secondary rounded-pill">
             Seguir comprando
         </a>
+    </div>
+
+    <!-- Indicador simple de pasos de compra -->
+    <div class="d-flex align-items-center gap-2 small text-muted mb-3 mb-md-4 flex-wrap">
+        <span class="badge bg-dark rounded-pill px-3 py-2">1. Tu carrito</span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-2">2. Datos de entrega</span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span class="badge bg-light text-dark border rounded-pill px-3 py-2">3. Pago rápido</span>
     </div>
 
     <!-- Si carrito está vacío -->
@@ -35,29 +44,43 @@
                 </div>
 
                 <div id="cart-items-list" class="d-flex flex-column gap-3">
-                    <!-- Filas renderizadas por JS -->
+                    <!-- Skeleton inicial mientras carga localStorage -->
+                    <div class="d-flex align-items-center gap-3 p-2 border rounded-3 bg-light">
+                        <div class="cf-skeleton" style="width: 60px; height: 60px; flex-shrink: 0;"></div>
+                        <div class="flex-grow-1">
+                            <div class="cf-skeleton cf-skeleton-line w-75 mb-2"></div>
+                            <div class="cf-skeleton cf-skeleton-line sm w-50"></div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-3 p-2 border rounded-3 bg-light">
+                        <div class="cf-skeleton" style="width: 60px; height: 60px; flex-shrink: 0;"></div>
+                        <div class="flex-grow-1">
+                            <div class="cf-skeleton cf-skeleton-line w-50 mb-2"></div>
+                            <div class="cf-skeleton cf-skeleton-line sm w-25"></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <!-- Datos de Entrega en Paraná -->
             <div class="bg-white border rounded-3 p-3 p-md-4">
-                <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Datos para el Envío (Paraná)</h6>
+                <h6 class="fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Datos para el Envío o Retiro (Paraná)</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Nombre y Apellido *</label>
-                        <input type="text" id="cust-nombre" class="form-control form-control-sm" placeholder="Ej: Juan Pérez" required>
+                        <label for="cust-nombre" class="form-label small fw-semibold">Nombre y Apellido *</label>
+                        <input type="text" id="cust-nombre" class="form-control form-control-sm" placeholder="Ej: Juan Pérez" autocomplete="name" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Teléfono / WhatsApp *</label>
-                        <input type="text" id="cust-telefono" class="form-control form-control-sm" placeholder="Ej: 3434567890" required>
+                        <label for="cust-telefono" class="form-label small fw-semibold">Teléfono / WhatsApp *</label>
+                        <input type="tel" id="cust-telefono" class="form-control form-control-sm" placeholder="Ej: 3434567890" autocomplete="tel" inputmode="tel" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Email *</label>
-                        <input type="email" id="cust-email" class="form-control form-control-sm" placeholder="Ej: juan@gmail.com" required>
+                        <label for="cust-email" class="form-label small fw-semibold">Email *</label>
+                        <input type="email" id="cust-email" class="form-control form-control-sm" placeholder="Ej: juan@gmail.com" autocomplete="email" inputmode="email" required>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Modalidad de Entrega *</label>
-                        <select id="cust-zona" class="form-select form-select-sm" onchange="recalculateTotals()">
+                        <label for="cust-zona" class="form-label small fw-semibold">Modalidad de Entrega *</label>
+                        <select id="cust-zona" class="form-select form-select-sm" onchange="recalculateTotals(); toggleDireccionField();">
                             <option value="Envío con cadete" data-costo="0" selected>Envío con cadete</option>
                             <option value="Retiro en local" data-costo="0">Retiro en local</option>
                         </select>
@@ -65,12 +88,12 @@
                             <i class="bi bi-truck me-1"></i>Coordinamos la entrega con cadete o retiro en nuestro local.
                         </small>
                     </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold">Dirección de Entrega (si elegís envío con cadete) *</label>
-                        <input type="text" id="cust-direccion" class="form-control form-control-sm" placeholder="Ej: Urquiza 1050, Paraná (o 'Retiro en local')" required>
+                    <div class="col-12" id="direccion-group">
+                        <label for="cust-direccion" class="form-label small fw-semibold">Dirección de Entrega *</label>
+                        <input type="text" id="cust-direccion" class="form-control form-control-sm" placeholder="Ej: Urquiza 1050, Paraná" autocomplete="street-address" required>
                     </div>
                     <div class="col-12">
-                        <label class="form-label small text-muted">Aclaraciones para la entrega (opcional):</label>
+                        <label for="cust-observaciones" class="form-label small text-muted">Aclaraciones para la entrega (opcional):</label>
                         <textarea id="cust-observaciones" class="form-control form-control-sm" rows="2" placeholder="Ej: Horario preferido o referencias"></textarea>
                     </div>
                 </div>
@@ -127,9 +150,12 @@
                     </button>
                 </div>
 
-                <div id="checkout-spinner" class="text-center py-3 d-none">
-                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>
-                    <span class="small text-muted">Procesando orden de compra...</span>
+                <div id="checkout-error-box" class="alert alert-danger py-2 px-3 small rounded-3 mt-3 mb-0 d-none" role="alert"></div>
+
+                <div id="checkout-loading-skeleton" class="mt-3 p-3 rounded-3 border bg-light d-none" aria-busy="true">
+                    <div class="cf-skeleton cf-skeleton-line w-75 mb-2"></div>
+                    <div class="cf-skeleton cf-skeleton-line sm w-50 mb-2"></div>
+                    <div class="small text-muted fw-semibold">Generando tu pedido de forma segura...</div>
                 </div>
             </div>
         </div>
@@ -150,8 +176,70 @@
             .replace(/'/g, '&#39;');
     }
 
+    function isSafeImageUrl(url) {
+        if (!url || typeof url !== 'string') return false;
+        const clean = url.trim();
+        return /^https?:\/\//i.test(clean) || (clean.startsWith('/static/') && !clean.includes('..'));
+    }
+
+    const CHECKOUT_DRAFT_KEY = 'cf_checkout_draft';
+
+    function toggleDireccionField() {
+        const zona = document.getElementById('cust-zona').value || '';
+        const dirGroup = document.getElementById('direccion-group');
+        const dirInput = document.getElementById('cust-direccion');
+        const esRetiro = zona.toLowerCase().includes('retiro');
+        if (!dirGroup || !dirInput) return;
+        if (esRetiro) {
+            dirGroup.classList.add('d-none');
+            dirInput.required = false;
+            dirInput.classList.remove('is-invalid');
+        } else {
+            dirGroup.classList.remove('d-none');
+            dirInput.required = true;
+        }
+    }
+
+    function saveCheckoutDraft() {
+        try {
+            const draft = {
+                nombre: document.getElementById('cust-nombre').value,
+                telefono: document.getElementById('cust-telefono').value,
+                email: document.getElementById('cust-email').value,
+                zona: document.getElementById('cust-zona').value,
+                direccion: document.getElementById('cust-direccion').value,
+            };
+            localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+        } catch (_) {}
+    }
+
+    function restoreCheckoutDraft() {
+        try {
+            const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (d.nombre) document.getElementById('cust-nombre').value = d.nombre;
+            if (d.telefono) document.getElementById('cust-telefono').value = d.telefono;
+            if (d.email) document.getElementById('cust-email').value = d.email;
+            if (d.zona) document.getElementById('cust-zona').value = d.zona;
+            if (d.direccion) document.getElementById('cust-direccion').value = d.direccion;
+        } catch (_) {}
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+        restoreCheckoutDraft();
+        toggleDireccionField();
         renderCartUI();
+        ['cust-nombre', 'cust-telefono', 'cust-email', 'cust-zona', 'cust-direccion'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => {
+                    el.classList.remove('is-invalid');
+                    saveCheckoutDraft();
+                });
+                el.addEventListener('change', saveCheckoutDraft);
+            }
+        });
     });
 
     function renderCartUI() {
@@ -172,14 +260,16 @@
         listContainer.innerHTML = '';
 
         cart.forEach((it, idx) => {
-            const subtotalLista = it.precio_lista_web * it.cantidad;
-            const subtotalTransf = it.precio_transferencia * it.cantidad;
+            const cantidad = Math.max(1, Number(it.cantidad) || 1);
+            const subtotalLista = Number(it.precio_lista_web) * cantidad;
+            const subtotalTransf = Number(it.precio_transferencia) * cantidad;
+            const hasSafeImg = isSafeImageUrl(it.imagen);
 
             const div = document.createElement('div');
             div.className = 'd-flex flex-wrap flex-sm-nowrap align-items-center gap-2 gap-sm-3 p-2 border rounded-3 bg-light';
             div.innerHTML = `
                 <div style="width: 60px; height: 60px; flex-shrink: 0;" class="bg-white rounded-2 overflow-hidden border d-flex align-items-center justify-content-center">
-                    ${it.imagen ? `<img src="${escapeHtml(it.imagen)}" class="w-100 h-100" style="object-fit: cover;">` : `<i class="bi bi-bag text-muted fs-4"></i>`}
+                    ${hasSafeImg ? `<img src="${escapeHtml(it.imagen.trim())}" class="w-100 h-100" style="object-fit: cover;">` : `<i class="bi bi-bag text-muted fs-4"></i>`}
                 </div>
                 <div class="flex-grow-1" style="min-width: 0;">
                     <div class="fw-bold small text-dark text-truncate">${escapeHtml(it.nombre_producto)}</div>
@@ -192,7 +282,7 @@
                 <div class="d-flex align-items-center gap-2 ms-auto">
                     <div class="input-group input-group-sm" style="width: 90px;">
                         <button class="btn btn-outline-secondary px-2" type="button" onclick="changeItemQty(${idx}, -1)">-</button>
-                        <span class="form-control text-center px-1 fw-bold">${it.cantidad}</span>
+                        <span class="form-control text-center px-1 fw-bold">${cantidad}</span>
                         <button class="btn btn-outline-secondary px-2" type="button" onclick="changeItemQty(${idx}, 1)">+</button>
                     </div>
                     <button class="btn btn-sm btn-outline-danger border-0 p-1" onclick="removeItem(${idx})">
@@ -263,22 +353,58 @@
         document.getElementById('sum-ahorro').innerText = `$${ahorro.toLocaleString('es-AR', {minimumFractionDigits: 2})}`;
     }
 
+    function showCheckoutError(msg, focusEl) {
+        const box = document.getElementById('checkout-error-box');
+        if (box) {
+            box.textContent = msg;
+            box.classList.remove('d-none');
+        }
+        if (focusEl) {
+            focusEl.classList.add('is-invalid');
+            focusEl.focus();
+            focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }
+
     async function processCheckout(method) {
+        const errBox = document.getElementById('checkout-error-box');
+        if (errBox) errBox.classList.add('d-none');
+
         const cart = getCart();
         if (!cart || cart.length === 0) {
-            alert('Tu carrito está vacío.');
+            showCheckoutError('Tu carrito está vacío.');
             return;
         }
 
-        const nombre = document.getElementById('cust-nombre').value.trim();
-        const telefono = document.getElementById('cust-telefono').value.trim();
-        const email = document.getElementById('cust-email').value.trim();
-        const direccion = document.getElementById('cust-direccion').value.trim();
+        const nombreEl = document.getElementById('cust-nombre');
+        const telefonoEl = document.getElementById('cust-telefono');
+        const emailEl = document.getElementById('cust-email');
+        const direccionEl = document.getElementById('cust-direccion');
         const zona = document.getElementById('cust-zona').value;
+        const esRetiro = zona.toLowerCase().includes('retiro');
+
+        const nombre = nombreEl.value.trim();
+        const telefono = telefonoEl.value.trim();
+        const email = emailEl.value.trim();
+        const direccion = esRetiro ? 'Retiro en local' : direccionEl.value.trim();
         const observaciones = document.getElementById('cust-observaciones').value.trim();
 
-        if (!nombre || !telefono || !email || !direccion) {
-            alert('Por favor completá todos los campos requeridos para coordinar la entrega con la moto.');
+        [nombreEl, telefonoEl, emailEl, direccionEl].forEach(el => el.classList.remove('is-invalid'));
+
+        if (!nombre || nombre.length < 2) {
+            showCheckoutError('Ingresá tu nombre y apellido para el pedido.', nombreEl);
+            return;
+        }
+        if (!telefono || telefono.length < 6) {
+            showCheckoutError('Ingresá un teléfono o WhatsApp válido.', telefonoEl);
+            return;
+        }
+        if (!email || !email.includes('@')) {
+            showCheckoutError('Ingresá un email válido para enviarte el seguimiento.', emailEl);
+            return;
+        }
+        if (!esRetiro && (!direccion || direccion.length < 5)) {
+            showCheckoutError('Ingresá la dirección completa donde entregamos tu pedido.', direccionEl);
             return;
         }
 
@@ -304,11 +430,11 @@
             });
         }
 
-        const spinner = document.getElementById('checkout-spinner');
+        const loaderBox = document.getElementById('checkout-loading-skeleton');
         const btnTransf = document.getElementById('btn-pay-transfer');
         const btnMP = document.getElementById('btn-pay-mp');
 
-        spinner.classList.remove('d-none');
+        if (loaderBox) loaderBox.classList.remove('d-none');
         btnTransf.disabled = true;
         btnMP.disabled = true;
 
@@ -357,8 +483,8 @@
                 window.location.href = data.init_point || data.sandbox_init_point;
             }
         } catch (err) {
-            alert('Atención: ' + err.message);
-            spinner.classList.add('d-none');
+            showCheckoutError('Atención: ' + err.message);
+            if (loaderBox) loaderBox.classList.add('d-none');
             btnTransf.disabled = false;
             btnMP.disabled = false;
         }
