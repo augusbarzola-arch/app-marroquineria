@@ -33,13 +33,44 @@
             </div>
         </div>
 
+        {% if pedido.estado == 'PENDIENTE_PAGO' %}
+        {% set comprobante_enviado = pedido.comprobante_url or pedido.comprobante_enviado_wa %}
+        <div id="countdown-stopped-box" class="mt-3 p-3 rounded-3 border border-success bg-success-subtle bg-opacity-25 {{ '' if comprobante_enviado else 'd-none' }}">
+            <div class="d-flex align-items-center gap-2 text-success fw-bold small">
+                <i class="bi bi-check-circle-fill fs-5"></i>
+                <span>¡Comprobante enviado! El contador se detuvo y tu reserva quedó asegurada mientras verificamos el pago.</span>
+            </div>
+        </div>
+        <div id="order-countdown-box" class="mt-3 p-3 rounded-3 border border-warning bg-warning-subtle bg-opacity-50 {{ 'd-none' if comprobante_enviado else '' }}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="fw-bold text-dark small d-flex align-items-center gap-2">
+                    <i class="bi bi-alarm-fill fs-5 text-warning-emphasis" id="order-countdown-icon"></i>
+                    <span>Reservamos tu pedido por 10 minutos</span>
+                </div>
+                <span id="order-countdown-timer" class="badge bg-dark fs-6 px-3 py-2" style="font-variant-numeric: tabular-nums;">10:00</span>
+            </div>
+            <div class="progress mt-2 bg-white bg-opacity-75" style="height: 6px;">
+                <div id="order-countdown-bar" class="progress-bar bg-warning" role="progressbar" style="width: 100%; transition: width 0.5s linear;"></div>
+            </div>
+            <small id="order-countdown-msg" class="text-secondary d-block mt-2">
+                Adjuntá tu comprobante o envialo por WhatsApp antes de que llegue a 00:00 para que no se cancele la compra.
+            </small>
+        </div>
+        {% elif pedido.estado == 'CANCELADO' %}
+        <div class="alert alert-danger mt-3 mb-0 rounded-3">
+            <div class="fw-bold mb-1"><i class="bi bi-x-circle-fill me-1"></i> Esta compra fue cancelada</div>
+            <div class="small mb-2">Se venció el tiempo de reserva (10 minutos sin recibir comprobante) o el pedido fue anulado. El stock ya fue liberado.</div>
+            <a href="/tienda" class="btn btn-sm btn-danger rounded-pill fw-semibold">Volver a la tienda para hacer un nuevo pedido</a>
+        </div>
+        {% endif %}
+
         <!-- Instrucciones si es Transferencia Bancaria -->
         {% if pedido.metodo_pago == 'TRANSFERENCIA' %}
             {% if pedido.estado == 'PENDIENTE_PAGO' %}
             <div class="mt-4 p-4 rounded-3 border border-success bg-success-subtle bg-opacity-25">
                 <h5 class="fw-bold text-success mb-2"><i class="bi bi-bank me-2"></i>Datos para Transferir (20% OFF Aplicado)</h5>
                 <p class="small text-secondary mb-3">
-                    Por favor transferí el monto exacto antes del vencimiento. Tu pedido quedará reservado durante <strong>24 horas</strong>.
+                    Por favor transferí el monto exacto antes de que termine el contador. Tu pedido queda reservado durante <strong>10 minutos</strong>.
                 </p>
 
                 <div class="row g-3 bg-white p-3 rounded-3 border mb-3">
@@ -74,7 +105,7 @@
 
                     {% if whatsapp_url %}
                     <div class="d-grid gap-2 mb-4">
-                        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-lg rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 py-3">
+                        <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success btn-lg rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center gap-2 py-3 btn-send-wa-comprobante">
                             <i class="bi bi-whatsapp fs-4"></i>
                             <span>Enviar Comprobante por WhatsApp</span>
                         </a>
@@ -129,7 +160,7 @@
                 <i class="bi bi-check-circle-fill me-2"></i>
                 <strong>¡Pago recibido vía Mercado Pago!</strong> Tu compra fue acreditada y ya está en preparación para envío inmediato.
             </div>
-            {% elif mp_payment_link or pedido.mp_preference_id == 'link-mp-manual' %}
+            {% elif pedido.estado == 'PENDIENTE_PAGO' and (mp_payment_link or pedido.mp_preference_id == 'link-mp-manual') %}
             <div class="mt-4 p-4 rounded-3 border border-primary bg-primary-subtle bg-opacity-10">
                 <h5 class="fw-bold text-primary mb-2"><i class="bi bi-credit-card-2-front me-2"></i>Pagar con Link de Mercado Pago</h5>
                 <p class="small text-secondary mb-3">
@@ -144,7 +175,7 @@
                 {% endif %}
                 {% if whatsapp_url %}
                 <div class="d-grid gap-2 mb-3">
-                    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success rounded-pill fw-bold py-2">
+                    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-success rounded-pill fw-bold py-2 btn-send-wa-comprobante">
                         <i class="bi bi-whatsapp me-2"></i>Enviar comprobante por WhatsApp
                     </a>
                 </div>
@@ -286,6 +317,9 @@
 
                 statusBox.className = 'small mt-1 text-success fw-bold';
                 statusBox.innerText = '¡Comprobante subido con éxito! Recargando página...';
+                if (typeof window.stopOrderCountdown === 'function') {
+                    window.stopOrderCountdown();
+                }
                 setTimeout(() => window.location.reload(), 1200);
             } catch (err) {
                 statusBox.className = 'small mt-1 text-danger fw-bold';
@@ -298,6 +332,94 @@
         const estadoPedido = {{ (pedido.estado or '') | tojson }};
         const statusParam = {{ (status_param or '') | tojson }};
         const codigoPedido = {{ (pedido.codigo_seguimiento or '') | tojson }};
+        const urlParams = new URLSearchParams(window.location.search);
+        const orderToken = urlParams.get('token') || {{ (tracking_token or '') | tojson }};
+        const yaEnviado = {{ (true if (pedido.comprobante_url or pedido.comprobante_enviado_wa) else false) | tojson }};
+        let segundosRestantes = {{ (pedido.segundos_restantes or 0) | int }};
+        let countdownTimer = null;
+
+        window.stopOrderCountdown = function() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            const cdBox = document.getElementById('order-countdown-box');
+            const stoppedBox = document.getElementById('countdown-stopped-box');
+            if (cdBox) cdBox.classList.add('d-none');
+            if (stoppedBox) stoppedBox.classList.remove('d-none');
+        };
+
+        document.querySelectorAll('.btn-send-wa-comprobante').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (estadoPedido !== 'PENDIENTE_PAGO') return;
+                window.stopOrderCountdown();
+                const endpoint = `/api/tienda/pedidos/${encodeURIComponent(codigoPedido)}/confirmar-whatsapp?token=${encodeURIComponent(orderToken)}`;
+                fetch(endpoint, {
+                    method: 'POST',
+                    headers: orderToken ? { 'X-Order-Token': orderToken } : {},
+                    keepalive: true
+                }).catch(() => {});
+            });
+        });
+
+        if (estadoPedido === 'PENDIENTE_PAGO' && !yaEnviado) {
+            const timerEl = document.getElementById('order-countdown-timer');
+            const barEl = document.getElementById('order-countdown-bar');
+            const cdBox = document.getElementById('order-countdown-box');
+            const msgEl = document.getElementById('order-countdown-msg');
+            const iconEl = document.getElementById('order-countdown-icon');
+
+            const renderTick = () => {
+                const s = Math.max(0, segundosRestantes);
+                const mins = String(Math.floor(s / 60)).padStart(2, '0');
+                const secs = String(s % 60).padStart(2, '0');
+                if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+                if (barEl) barEl.style.width = `${Math.min(100, (s / 600) * 100)}%`;
+
+                if (s <= 120 && cdBox && timerEl && barEl) {
+                    cdBox.classList.remove('border-warning', 'bg-warning-subtle');
+                    cdBox.classList.add('border-danger', 'bg-danger-subtle');
+                    timerEl.classList.remove('bg-dark');
+                    timerEl.classList.add('bg-danger');
+                    barEl.classList.remove('bg-warning');
+                    barEl.classList.add('bg-danger');
+                    if (iconEl) {
+                        iconEl.classList.remove('text-warning-emphasis');
+                        iconEl.classList.add('text-danger');
+                    }
+                }
+            };
+
+            const triggerExpiration = async () => {
+                if (countdownTimer) {
+                    clearInterval(countdownTimer);
+                    countdownTimer = null;
+                }
+                if (timerEl) timerEl.textContent = '00:00';
+                if (msgEl) msgEl.textContent = 'Tiempo agotado, cancelando pedido...';
+                try {
+                    await fetch(`/api/tienda/pedidos/${encodeURIComponent(codigoPedido)}/expirar?token=${encodeURIComponent(orderToken)}`, {
+                        method: 'POST',
+                        headers: orderToken ? { 'X-Order-Token': orderToken } : {}
+                    });
+                } catch (_) {}
+                window.location.reload();
+            };
+
+            renderTick();
+            if (segundosRestantes <= 0) {
+                triggerExpiration();
+            } else {
+                countdownTimer = setInterval(() => {
+                    segundosRestantes -= 1;
+                    renderTick();
+                    if (segundosRestantes <= 0) {
+                        triggerExpiration();
+                    }
+                }, 1000);
+            }
+        }
+
         const storageKey = "cf_meta_purchased_" + codigoPedido;
 
         if (estadoPedido !== "CANCELADO" && statusParam !== "failure" && !localStorage.getItem(storageKey)) {

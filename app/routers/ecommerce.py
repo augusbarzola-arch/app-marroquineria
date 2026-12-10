@@ -174,6 +174,7 @@ def tienda_pedido_seguimiento(
             detail="Acceso no autorizado al pedido. Token inválido o faltante.",
         )
 
+    EcommerceService.expirar_pedido_si_vencido(codigo)
     pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
     if not pedido:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
@@ -450,6 +451,58 @@ def api_ver_comprobante(
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.post("/api/tienda/pedidos/{codigo}/confirmar-whatsapp")
+def api_confirmar_whatsapp(
+    request: Request,
+    codigo: str,
+    token: Optional[str] = Query(None, alias="token"),
+    x_order_token: Optional[str] = Header(None, alias="X-Order-Token"),
+):
+    """Detiene el contador de 10 minutos cuando el cliente envía el comprobante por WhatsApp."""
+    check_rate_limit(
+        "comprobante_upload",
+        get_client_ip(request),
+        15,
+        900,
+        "Demasiadas solicitudes seguidas. Esperá unos minutos.",
+    )
+    codigo = _validate_order_code(codigo)
+    if not EcommerceService.verificar_token_pedido(codigo, token or x_order_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token de pedido inválido.")
+    try:
+        return EcommerceService.marcar_comprobante_whatsapp(codigo)
+    except RecordNotFoundError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except DatabaseError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/api/tienda/pedidos/{codigo}/expirar")
+def api_expirar_pedido(
+    request: Request,
+    codigo: str,
+    token: Optional[str] = Query(None, alias="token"),
+    x_order_token: Optional[str] = Header(None, alias="X-Order-Token"),
+):
+    """Cancela automáticamente el pedido si el contador de 10 minutos llegó a cero sin comprobante."""
+    check_rate_limit(
+        "pedido_view",
+        get_client_ip(request),
+        30,
+        300,
+        "Demasiadas solicitudes seguidas.",
+    )
+    codigo = _validate_order_code(codigo)
+    if not EcommerceService.verificar_token_pedido(codigo, token or x_order_token):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token de pedido inválido.")
+
+    expired = EcommerceService.expirar_pedido_si_vencido(codigo)
+    pedido = EcommerceRepository.get_pedido_by_codigo(codigo)
+    if not pedido:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado.")
+    return {"expired": expired, "estado": pedido["estado"]}
 
 
 @router.post("/api/tienda/webhook/mercadopago")

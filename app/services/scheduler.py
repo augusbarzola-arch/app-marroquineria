@@ -29,17 +29,17 @@ def iniciar_scheduler():
         replace_existing=True
     )
 
-    # 2. Expiración de pedidos por transferencia pendientes > 24hs cada 30 minutos
+    # 2. Expiración de pedidos pendientes sin comprobante > 10 min (cada 1 minuto)
     _scheduler.add_job(
         func=EcommerceService.expirar_pedidos_vencidos,
-        trigger=IntervalTrigger(minutes=30),
+        trigger=IntervalTrigger(minutes=1),
         id="expiracion_pedidos_transferencia",
-        name="Expirar pedidos por transferencia vencidos (24h)",
+        name="Expirar pedidos pendientes sin comprobante (10 min)",
         replace_existing=True
     )
 
     _scheduler.start()
-    logger.info("APScheduler iniciado con éxito (Backup 2 AM y Expiración 24hs).")
+    logger.info("APScheduler iniciado con éxito (Backup 2 AM y Expiración 10 min).")
     return _scheduler
 
 

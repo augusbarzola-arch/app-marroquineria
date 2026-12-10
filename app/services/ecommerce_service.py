@@ -26,6 +26,8 @@ logger = logging.getLogger("app.services.ecommerce")
 class EcommerceService:
     """Lógica de negocio comercial, precios web, checkout, pagos y control de stock."""
 
+    RESERVA_PEDIDO_MINUTOS = 10
+
     @staticmethod
     def generar_token_pedido(codigo: str) -> str:
         """Genera un token HMAC-SHA256 firmado para acceder al seguimiento y subida de comprobante."""
@@ -80,7 +82,7 @@ class EcommerceService:
     def checkout_transferencia(datos: CheckoutTransferenciaCreate) -> Dict[str, Any]:
         """
         Genera una orden web con método 'TRANSFERENCIA' en estado 'PENDIENTE_PAGO'.
-        Aplica el 20% OFF (Precio Transferencia) y expira en 24 horas.
+        Aplica el 20% OFF (Precio Transferencia) y expira en 10 minutos si no se envía el comprobante.
         """
         if not datos.items:
             raise DatabaseError("El carrito está vacío.")
@@ -170,30 +172,29 @@ class EcommerceService:
             costo_envio = EcommerceService.calcular_costo_envio(subtotal_acumulado, datos.zona_envio)
             total_final = subtotal_acumulado + costo_envio
 
-            # 3. Código único de seguimiento de alta entropía y expiración en 24 horas
+            # 3. Código único de seguimiento de alta entropía y expiración en 10 minutos
             ahora = datetime.now()
             fecha_str = ahora.strftime("%y%m%d")
             random_suf = secrets.token_hex(6).upper()
             codigo_seguimiento = f"WEB-{fecha_str}-{random_suf}"
-            expiracion = ahora + timedelta(hours=24)
 
-            # 4. Insertar pedido_web
+            # 4. Insertar pedido_web usando reloj de PostgreSQL para expiración exacta de 10 minutos
             cur.execute("""
                 INSERT INTO pedido_web (
                     codigo_seguimiento, fecha_creacion, nombre_cliente, email_cliente, telefono_cliente,
                     direccion_envio, zona_envio, costo_envio, metodo_pago, estado,
                     subtotal, total, fecha_expiracion, observaciones
                 ) VALUES (
-                    %s, %s, %s, %s, %s,
+                    %s, CURRENT_TIMESTAMP, %s, %s, %s,
                     %s, %s, %s, 'TRANSFERENCIA', 'PENDIENTE_PAGO',
-                    %s, %s, %s, %s
-                ) RETURNING id_pedido
+                    %s, %s, CURRENT_TIMESTAMP + INTERVAL '10 minutes', %s
+                ) RETURNING id_pedido, fecha_expiracion
             """, (
-                codigo_seguimiento, ahora, datos.nombre_cliente, datos.email_cliente, datos.telefono_cliente,
+                codigo_seguimiento, datos.nombre_cliente, datos.email_cliente, datos.telefono_cliente,
                 datos.direccion_envio, datos.zona_envio, costo_envio,
-                subtotal_acumulado, total_final, expiracion, datos.observaciones
+                subtotal_acumulado, total_final, datos.observaciones
             ))
-            id_pedido = cur.fetchone()[0]
+            id_pedido, expiracion = cur.fetchone()
 
             # 5. Insertar renglones en detalle_pedido_web
             for idx, it in enumerate(items_procesados, start=1):
@@ -374,19 +375,19 @@ class EcommerceService:
                     init_point = f"/tienda/pedido/{codigo_seguimiento}?status=mp_link&token={tracking_token}"
                     sandbox_init_point = init_point
 
-            # Guardar pedido
+            # Guardar pedido con reserva de 10 minutos
             cur.execute("""
                 INSERT INTO pedido_web (
                     codigo_seguimiento, fecha_creacion, nombre_cliente, email_cliente, telefono_cliente,
                     direccion_envio, zona_envio, costo_envio, metodo_pago, estado,
-                    subtotal, total, mp_preference_id
+                    subtotal, total, fecha_expiracion, mp_preference_id
                 ) VALUES (
-                    %s, %s, %s, %s, %s,
+                    %s, CURRENT_TIMESTAMP, %s, %s, %s,
                     %s, %s, %s, 'MERCADOPAGO', 'PENDIENTE_PAGO',
-                    %s, %s, %s
+                    %s, %s, CURRENT_TIMESTAMP + INTERVAL '10 minutes', %s
                 ) RETURNING id_pedido
             """, (
-                codigo_seguimiento, ahora, datos.nombre_cliente, datos.email_cliente, datos.telefono_cliente,
+                codigo_seguimiento, datos.nombre_cliente, datos.email_cliente, datos.telefono_cliente,
                 datos.direccion_envio, datos.zona_envio, costo_envio,
                 subtotal_acumulado, total_final, mp_pref_id
             ))
@@ -660,19 +661,40 @@ class EcommerceService:
         return {"id_pedido": id_pedido, "codigo": codigo, "id_venta": id_venta, "estado": "PAGADO"}
 
     # =========================================================================
-    # CANCELACIÓN AUTOMÁTICA DE PEDIDOS EXPIRADOS (24 HORAS)
+    # CANCELACIÓN AUTOMÁTICA DE PEDIDOS EXPIRADOS (10 MINUTOS SIN COMPROBANTE)
     # =========================================================================
 
     @staticmethod
+    def _restituir_stock_pedidos(cur, ids_cancelados: List[int]) -> None:
+        if not ids_cancelados:
+            return
+        cur.execute(
+            """
+            UPDATE variante_producto v
+            SET stock_actual = v.stock_actual + d.cant_total
+            FROM (
+                SELECT id_variante, SUM(cantidad) AS cant_total
+                FROM detalle_pedido_web
+                WHERE id_pedido = ANY(%s)
+                GROUP BY id_variante
+            ) d
+            WHERE v.id_variante = d.id_variante
+            """,
+            (ids_cancelados,),
+        )
+
+    @staticmethod
     def expirar_pedidos_vencidos() -> int:
-        """Busca pedidos pendientes vencidos, los cancela y restituye su stock reservado."""
+        """Busca pedidos pendientes vencidos (>10 min sin comprobante), los cancela y restituye su stock."""
         query = """
             UPDATE pedido_web
-            SET estado = 'CANCELADO', observaciones = COALESCE(observaciones, '') || ' [Expirado automáticamente tras 24hs sin pago]'
+            SET estado = 'CANCELADO',
+                observaciones = COALESCE(observaciones, '') || ' [Cancelado automáticamente tras 10 min sin comprobante]'
             WHERE estado = 'PENDIENTE_PAGO'
-              AND metodo_pago = 'TRANSFERENCIA'
               AND fecha_expiracion IS NOT NULL
               AND fecha_expiracion < CURRENT_TIMESTAMP
+              AND comprobante_url IS NULL
+              AND COALESCE(comprobante_enviado_wa, FALSE) = FALSE
             RETURNING id_pedido
         """
         with get_db_transaction() as conn:
@@ -682,22 +704,63 @@ class EcommerceService:
             cant = len(filas)
             if cant > 0:
                 ids_cancelados = [f[0] for f in filas]
-                cur.execute(
-                    """
-                    UPDATE variante_producto v
-                    SET stock_actual = v.stock_actual + d.cant_total
-                    FROM (
-                        SELECT id_variante, SUM(cantidad) AS cant_total
-                        FROM detalle_pedido_web
-                        WHERE id_pedido = ANY(%s)
-                        GROUP BY id_variante
-                    ) d
-                    WHERE v.id_variante = d.id_variante
-                    """,
-                    (ids_cancelados,),
-                )
-                logger.info("Se cancelaron automáticamente %d pedidos web vencidos y se restituyó su stock.", cant)
+                EcommerceService._restituir_stock_pedidos(cur, ids_cancelados)
+                logger.info("Se cancelaron automáticamente %d pedidos web vencidos (10 min) y se restituyó su stock.", cant)
             return cant
+
+    @staticmethod
+    def expirar_pedido_si_vencido(codigo: str) -> bool:
+        """Cancela un pedido específico y restituye su stock si venció su reserva de 10 minutos sin comprobante."""
+        with get_db_transaction() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                UPDATE pedido_web
+                SET estado = 'CANCELADO',
+                    observaciones = COALESCE(observaciones, '') || ' [Cancelado automáticamente tras 10 min sin comprobante]'
+                WHERE codigo_seguimiento = %s
+                  AND estado = 'PENDIENTE_PAGO'
+                  AND fecha_expiracion IS NOT NULL
+                  AND fecha_expiracion < CURRENT_TIMESTAMP
+                  AND comprobante_url IS NULL
+                  AND COALESCE(comprobante_enviado_wa, FALSE) = FALSE
+                RETURNING id_pedido
+                """,
+                (codigo,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return False
+            EcommerceService._restituir_stock_pedidos(cur, [row[0]])
+            logger.info("Pedido %s cancelado automáticamente por tiempo agotado (10 min).", codigo)
+            return True
+
+    @staticmethod
+    def marcar_comprobante_whatsapp(codigo: str) -> Dict[str, Any]:
+        """Marca que el cliente envió el comprobante por WhatsApp y detiene la cancelación automática."""
+        with get_db_transaction() as conn:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT id_pedido, estado
+                FROM pedido_web
+                WHERE codigo_seguimiento = %s
+                FOR UPDATE
+                """,
+                (codigo,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise RecordNotFoundError("Pedido no encontrado.")
+            id_pedido, estado = row
+            if estado == "CANCELADO":
+                raise DatabaseError("Este pedido ya fue cancelado por tiempo agotado.")
+            if estado == "PENDIENTE_PAGO":
+                cur.execute(
+                    "UPDATE pedido_web SET comprobante_enviado_wa = TRUE WHERE id_pedido = %s",
+                    (id_pedido,),
+                )
+        return {"status": "ok", "comprobante_enviado_wa": True}
 
     # =========================================================================
     # NOTIFICACIONES POR CORREO (SMTP)

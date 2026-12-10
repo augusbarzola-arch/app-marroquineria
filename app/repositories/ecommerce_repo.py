@@ -184,7 +184,19 @@ class EcommerceRepository:
     def get_pedido_by_id(id_pedido: int) -> Optional[Dict[str, Any]]:
         """Obtiene la cabecera y renglones de un pedido web."""
         with get_db_cursor() as cur:
-            cur.execute("SELECT * FROM pedido_web WHERE id_pedido = %s", (id_pedido,))
+            cur.execute(
+                """
+                SELECT
+                    pw.*,
+                    GREATEST(
+                        0,
+                        COALESCE(FLOOR(EXTRACT(EPOCH FROM (pw.fecha_expiracion - CURRENT_TIMESTAMP)))::INT, 0)
+                    ) AS segundos_restantes
+                FROM pedido_web pw
+                WHERE pw.id_pedido = %s
+                """,
+                (id_pedido,),
+            )
             ped = cur.fetchone()
             if not ped:
                 return None

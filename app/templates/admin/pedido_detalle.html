@@ -69,13 +69,19 @@
                 </div>
             </div>
 
-            <!-- Panel de Transferencia y Comprobante -->
-            {% if pedido.metodo_pago == 'TRANSFERENCIA' %}
+            <!-- Panel de Transferencia / Comprobante -->
+            {% if pedido.metodo_pago == 'TRANSFERENCIA' or pedido.comprobante_url or pedido.comprobante_enviado_wa or pedido.mp_preference_id == 'link-mp-manual' %}
             <div class="card border-0 shadow-sm mb-3">
                 <div class="card-header bg-transparent py-3 d-flex justify-content-between align-items-center">
                     <h6 class="fw-bold mb-0"><i class="bi bi-receipt text-success me-2"></i>Comprobante de Pago</h6>
                 </div>
                 <div class="card-body p-3 text-center">
+                    {% if pedido.comprobante_enviado_wa %}
+                    <div class="alert alert-success py-2 px-3 small text-start mb-3">
+                        <i class="bi bi-whatsapp me-1"></i>
+                        <strong>El cliente presionó "Enviar por WhatsApp"</strong> (contador de 10 min detenido).
+                    </div>
+                    {% endif %}
                     {% if pedido.comprobante_url %}
                         {% set comp_api_url = '/api/tienda/pedidos/' ~ pedido.codigo_seguimiento ~ '/comprobante' %}
                         <div class="mb-3 border rounded p-2 bg-light" style="max-height: 250px; overflow: hidden;">
