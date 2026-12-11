@@ -133,13 +133,14 @@ def get_db_transaction() -> Generator[psycopg2.extensions.connection, None, None
 
 
 def _cleanup_requested_products(cur) -> None:
-    """Elimina de forma segura e idempotente los dos artículos solicitados por el usuario."""
+    """Elimina de forma segura e idempotente los artículos solicitados por el usuario."""
     cur.execute(
         """
         SELECT id_producto
         FROM producto
         WHERE (LOWER(TRIM(nombre_producto)) = 'asdas' AND TRIM(COALESCE(sku, '')) = '1212')
            OR (TRIM(COALESCE(sku, '')) = '515-22532' AND UPPER(TRIM(nombre_producto)) = 'MOCHILA BOCA DE PEZ EVERLAST')
+           OR LOWER(TRIM(COALESCE(sku, ''))) = '512-9215'
         """
     )
     prod_ids = [row["id_producto"] for row in cur.fetchall()]
@@ -181,6 +182,23 @@ def _cleanup_requested_products(cur) -> None:
             WHERE NOT EXISTS (SELECT 1 FROM detalle_pedido_web dpw WHERE dpw.id_pedido = pw.id_pedido)
             """
         )
+
+    cur.execute(
+        """
+        SELECT url_imagen
+        FROM producto_imagen
+        WHERE id_producto = ANY(%s)
+          AND url_imagen LIKE '/api/tienda/media/%%'
+        """,
+        (prod_ids,),
+    )
+    media_ids = [
+        (row["url_imagen"] or "").removeprefix("/api/tienda/media/").split("?")[0].strip()
+        for row in cur.fetchall()
+    ]
+    media_ids = [mid for mid in media_ids if mid]
+    if media_ids:
+        cur.execute("DELETE FROM media_archivo WHERE id_media = ANY(%s)", (media_ids,))
 
     cur.execute("DELETE FROM producto_imagen WHERE id_producto = ANY(%s)", (prod_ids,))
     cur.execute("DELETE FROM variante_producto WHERE id_producto = ANY(%s)", (prod_ids,))
