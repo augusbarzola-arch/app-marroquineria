@@ -556,36 +556,76 @@ body.sidebar-open {
     letter-spacing: 0.01em;
 }
 
-/* Sobrescribir badges claros en modo oscuro */
+/* Sobrescribir badges y textos con bajo contraste en modo oscuro */
+[data-bs-theme="dark"] .text-dark:not(.btn-warning):not(.btn-info):not(.btn-light):not(.printable-ticket *):not(.alert-warning):not(.alert-info) {
+    color: #f1f5f9 !important;
+}
+
+[data-bs-theme="dark"] .btn-warning.text-dark,
+[data-bs-theme="dark"] .btn-info.text-dark,
+[data-bs-theme="dark"] .btn-light.text-dark {
+    color: #0f172a !important;
+}
+
 [data-bs-theme="dark"] .badge.bg-light,
 [data-bs-theme="dark"] .badge.bg-light.text-dark {
-    background-color: rgba(255, 255, 255, 0.08) !important;
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    color: #f1f5f9 !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+
+[data-bs-theme="dark"] .badge.bg-dark-subtle,
+[data-bs-theme="dark"] .badge.bg-dark-subtle.text-dark,
+[data-bs-theme="dark"] .badge.bg-dark-subtle.text-dark-emphasis {
+    background-color: rgba(34, 211, 238, 0.14) !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(34, 211, 238, 0.35) !important;
+}
+
+[data-bs-theme="dark"] .badge.bg-secondary-subtle,
+[data-bs-theme="dark"] .badge.bg-secondary-subtle.text-secondary-emphasis {
+    background-color: rgba(148, 163, 184, 0.16) !important;
     color: #e2e8f0 !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
 }
 
-[data-bs-theme="dark"] .badge.bg-secondary-subtle {
-    background-color: rgba(148, 163, 184, 0.12) !important;
-    color: #cbd5e1 !important;
-    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+[data-bs-theme="dark"] .badge.bg-primary-subtle,
+[data-bs-theme="dark"] .badge.bg-primary-subtle.text-primary-emphasis {
+    background-color: rgba(34, 211, 238, 0.14) !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(34, 211, 238, 0.3) !important;
 }
 
-[data-bs-theme="dark"] .badge.bg-primary-subtle {
-    background-color: rgba(34, 211, 238, 0.12) !important;
-    color: var(--accent-cyan) !important;
-    border: 1px solid rgba(34, 211, 238, 0.25) !important;
+[data-bs-theme="dark"] .badge.bg-info,
+[data-bs-theme="dark"] .badge.bg-info.text-dark,
+[data-bs-theme="dark"] .badge.bg-info-subtle,
+[data-bs-theme="dark"] .badge.bg-info-subtle.text-info-emphasis {
+    background-color: rgba(56, 189, 248, 0.16) !important;
+    color: #7dd3fc !important;
+    border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
-[data-bs-theme="dark"] .badge.bg-success-subtle {
-    background-color: rgba(34, 197, 94, 0.12) !important;
-    color: #4ade80 !important;
-    border: 1px solid rgba(34, 197, 94, 0.25) !important;
+[data-bs-theme="dark"] .badge.bg-success-subtle,
+[data-bs-theme="dark"] .badge.bg-success-subtle.text-success-emphasis {
+    background-color: rgba(34, 197, 94, 0.16) !important;
+    color: #86efac !important;
+    border: 1px solid rgba(34, 197, 94, 0.32) !important;
 }
 
-[data-bs-theme="dark"] .badge.bg-warning {
+[data-bs-theme="dark"] .badge.bg-warning,
+[data-bs-theme="dark"] .badge.bg-warning.text-dark,
+[data-bs-theme="dark"] .badge.bg-warning-subtle,
+[data-bs-theme="dark"] .badge.bg-warning-subtle.text-warning-emphasis {
     background-color: rgba(245, 158, 11, 0.18) !important;
-    color: #fbbf24 !important;
-    border: 1px solid rgba(245, 158, 11, 0.3) !important;
+    color: #fcd34d !important;
+    border: 1px solid rgba(245, 158, 11, 0.35) !important;
+}
+
+[data-bs-theme="dark"] .badge.bg-danger-subtle,
+[data-bs-theme="dark"] .badge.bg-danger-subtle.text-danger-emphasis {
+    background-color: rgba(239, 68, 68, 0.18) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(239, 68, 68, 0.35) !important;
 }
 
 /* ==========================================================================
