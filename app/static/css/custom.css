@@ -210,6 +210,7 @@ body.sidebar-open {
 #main-wrapper {
     margin-left: var(--sidebar-width);
     min-height: 100vh;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -377,7 +378,77 @@ body.sidebar-open {
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
-    scrollbar-color: rgba(34, 211, 238, 0.55) rgba(255, 255, 255, 0.08);
+    scrollbar-color: rgba(34, 211, 238, 0.65) rgba(255, 255, 255, 0.1);
+}
+
+.cf-table-top-scroll {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.6rem;
+    border-bottom: 1px solid var(--border-glass);
+    background: rgba(15, 23, 42, 0.65);
+    position: sticky;
+    top: var(--header-height);
+    z-index: 5;
+}
+
+[data-bs-theme="light"] .cf-table-top-scroll {
+    background: rgba(241, 245, 249, 0.95);
+}
+
+.cf-table-top-scroll-track {
+    flex: 1 1 auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    height: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent-cyan) rgba(255, 255, 255, 0.12);
+}
+
+.cf-table-top-scroll-track::-webkit-scrollbar {
+    height: 10px;
+}
+
+.cf-table-top-scroll-track::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px;
+}
+
+.cf-table-top-scroll-track::-webkit-scrollbar-thumb {
+    background: rgba(34, 211, 238, 0.7);
+    border-radius: 999px;
+}
+
+.cf-table-top-scroll-track::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-cyan);
+}
+
+[data-bs-theme="light"] .cf-table-top-scroll-track {
+    scrollbar-color: #475569 #cbd5e1;
+}
+
+[data-bs-theme="light"] .cf-table-top-scroll-track::-webkit-scrollbar-track {
+    background: #cbd5e1;
+}
+
+[data-bs-theme="light"] .cf-table-top-scroll-track::-webkit-scrollbar-thumb {
+    background: #475569;
+}
+
+.cf-table-top-scroll-spacer {
+    height: 1px;
+}
+
+.cf-table-scroll-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 6px;
 }
 
 .table-responsive::-webkit-scrollbar,

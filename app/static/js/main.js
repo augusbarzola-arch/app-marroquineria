@@ -115,4 +115,90 @@ document.addEventListener('DOMContentLoaded', () => {
         // Limpiar URL sin recargar
         window.history.replaceState({}, document.title, window.location.pathname);
     }
+
+    initResponsiveTableScrollbars();
 });
+
+/**
+ * Agrega una barra de scroll horizontal superior (sticky) sincronizada
+ * a todas las tablas `.table-responsive` que desbordan horizontalmente.
+ */
+function initResponsiveTableScrollbars() {
+    const tables = Array.from(document.querySelectorAll('.table-responsive'));
+    if (!tables.length) return;
+
+    const pairs = [];
+
+    tables.forEach((wrapper) => {
+        if (wrapper.dataset.topScrollInit === '1') return;
+        wrapper.dataset.topScrollInit = '1';
+
+        const bar = document.createElement('div');
+        bar.className = 'cf-table-top-scroll d-none';
+
+        const btnLeft = document.createElement('button');
+        btnLeft.type = 'button';
+        btnLeft.className = 'btn btn-outline-secondary btn-sm cf-table-scroll-btn';
+        btnLeft.setAttribute('aria-label', 'Desplazar tabla a la izquierda');
+        btnLeft.innerHTML = '<i class="bi bi-chevron-left"></i>';
+
+        const track = document.createElement('div');
+        track.className = 'cf-table-top-scroll-track';
+
+        const spacer = document.createElement('div');
+        spacer.className = 'cf-table-top-scroll-spacer';
+        track.appendChild(spacer);
+
+        const btnRight = document.createElement('button');
+        btnRight.type = 'button';
+        btnRight.className = 'btn btn-outline-secondary btn-sm cf-table-scroll-btn';
+        btnRight.setAttribute('aria-label', 'Desplazar tabla a la derecha');
+        btnRight.innerHTML = '<i class="bi bi-chevron-right"></i>';
+
+        bar.appendChild(btnLeft);
+        bar.appendChild(track);
+        bar.appendChild(btnRight);
+
+        wrapper.parentNode.insertBefore(bar, wrapper);
+
+        let syncing = false;
+        track.addEventListener('scroll', () => {
+            if (syncing) return;
+            syncing = true;
+            wrapper.scrollLeft = track.scrollLeft;
+            syncing = false;
+        });
+        wrapper.addEventListener('scroll', () => {
+            if (syncing) return;
+            syncing = true;
+            track.scrollLeft = wrapper.scrollLeft;
+            syncing = false;
+        });
+
+        btnLeft.addEventListener('click', () => {
+            wrapper.scrollBy({ left: -280, behavior: 'smooth' });
+        });
+        btnRight.addEventListener('click', () => {
+            wrapper.scrollBy({ left: 280, behavior: 'smooth' });
+        });
+
+        pairs.push({ wrapper, bar, spacer, track });
+    });
+
+    function refreshAll() {
+        pairs.forEach(({ wrapper, bar, spacer, track }) => {
+            const overflow = wrapper.scrollWidth > wrapper.clientWidth + 4;
+            if (overflow) {
+                spacer.style.width = `${wrapper.scrollWidth}px`;
+                bar.classList.remove('d-none');
+                track.scrollLeft = wrapper.scrollLeft;
+            } else {
+                bar.classList.add('d-none');
+            }
+        });
+    }
+
+    refreshAll();
+    window.addEventListener('resize', refreshAll);
+    setTimeout(refreshAll, 250);
+}

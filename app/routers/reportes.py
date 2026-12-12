@@ -2,13 +2,16 @@ from typing import Optional
 from datetime import datetime
 from fastapi import APIRouter, Request, Query, Response, HTTPException, status
 from fastapi.responses import HTMLResponse
-from fastapi.templating import Jinja2Templates
 
-from app.config import BASE_DIR
+from app.templating import templates
 from app.services.reporte_service import ReporteService
 
 router = APIRouter(tags=["Reportes y Exportación"])
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
+
+
+def _clean_date_param(val: Optional[str]) -> Optional[str]:
+    cleaned = (val or "").strip()
+    return cleaned or None
 
 
 @router.get("/reportes", response_class=HTMLResponse)
@@ -19,13 +22,15 @@ def vista_reportes(
     fecha_hasta: Optional[str] = None
 ):
     """Vista principal de reportes con navegación por pestañas y tablas de resultados."""
+    fecha_desde = _clean_date_param(fecha_desde)
+    fecha_hasta = _clean_date_param(fecha_hasta)
     try:
         titulo, columnas, filas, info = ReporteService.obtener_datos_reporte(
             tipo=tab,
             fecha_desde=fecha_desde,
             fecha_hasta=fecha_hasta
         )
-    except ValueError as e:
+    except ValueError:
         # Fallback a ventas_fechas si el tipo es inválido
         tab = "ventas_fechas"
         titulo, columnas, filas, info = ReporteService.obtener_datos_reporte(
@@ -57,6 +62,8 @@ def exportar_reporte_csv(
     fecha_hasta: Optional[str] = None
 ):
     """Exporta el reporte seleccionado a un archivo CSV codificado con UTF-8 BOM."""
+    fecha_desde = _clean_date_param(fecha_desde)
+    fecha_hasta = _clean_date_param(fecha_hasta)
     try:
         _, columnas, filas, _ = ReporteService.obtener_datos_reporte(
             tipo=tipo,
@@ -87,6 +94,8 @@ def exportar_reporte_pdf(
     fecha_hasta: Optional[str] = None
 ):
     """Exporta el reporte seleccionado a un documento PDF mediante ReportLab."""
+    fecha_desde = _clean_date_param(fecha_desde)
+    fecha_hasta = _clean_date_param(fecha_hasta)
     try:
         titulo, columnas, filas, info = ReporteService.obtener_datos_reporte(
             tipo=tipo,
