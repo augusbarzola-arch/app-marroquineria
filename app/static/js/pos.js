@@ -124,7 +124,7 @@ async function loadCatalog(query = '', idCategoria = '') {
                                 <span class="fw-bold text-success fs-6">$${p.precio_lista.toFixed(2)}</span>
                                 ${index === 0 && firstAvailableVariant ? `
                                     <button class="d-none btn-add-first-variant" 
-                                            onclick="addToCart(${firstAvailableVariant.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_color))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_tamano))}, ${p.precio_lista}, ${firstAvailableVariant.stock_actual})">
+                                            onclick="addToCart(${firstAvailableVariant.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_color))}, ${escapeHtml(JSON.stringify(firstAvailableVariant.nombre_tamano))}, ${p.precio_lista}, ${firstAvailableVariant.stock_actual}, ${escapeHtml(JSON.stringify(p.sku || ''))})">
                                     </button>
                                 ` : ''}
                             </div>
@@ -140,7 +140,7 @@ async function loadCatalog(query = '', idCategoria = '') {
                                         <button type="button" 
                                                 class="btn btn-sm ${available ? 'btn-outline-primary' : 'btn-outline-secondary disabled'} py-1 px-2 text-start"
                                                 ${!available ? 'disabled' : ''}
-                                                onclick="addToCart(${v.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(v.nombre_color))}, ${escapeHtml(JSON.stringify(v.nombre_tamano))}, ${p.precio_lista}, ${v.stock_actual})">
+                                                onclick="addToCart(${v.id_variante}, ${p.id_producto}, ${escapeHtml(JSON.stringify(p.nombre_producto))}, ${escapeHtml(JSON.stringify(v.nombre_color))}, ${escapeHtml(JSON.stringify(v.nombre_tamano))}, ${p.precio_lista}, ${v.stock_actual}, ${escapeHtml(JSON.stringify(p.sku || ''))})">
                                             <strong>${escapeHtml(v.nombre_color)}</strong> - ${escapeHtml(v.nombre_tamano)}
                                             <span class="badge ${available ? (v.stock_actual <= v.stock_minimo ? 'bg-danger' : 'bg-success') : 'bg-secondary'} ms-1">
                                                 ${v.stock_actual} disp.
@@ -163,7 +163,7 @@ async function loadCatalog(query = '', idCategoria = '') {
     }
 }
 
-function addToCart(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockDisponible) {
+function addToCart(idVariante, idProducto, nombreProducto, nombreColor, nombreTamano, precioLista, stockDisponible, sku = '') {
     const existingIndex = cart.findIndex(item => item.id_variante === idVariante);
 
     if (existingIndex >= 0) {
@@ -180,6 +180,7 @@ function addToCart(idVariante, idProducto, nombreProducto, nombreColor, nombreTa
         cart.push({
             id_variante: idVariante,
             id_producto: idProducto,
+            sku: sku || '',
             nombre_producto: nombreProducto,
             nombre_color: nombreColor,
             nombre_tamano: nombreTamano,
@@ -256,6 +257,7 @@ function renderCart() {
         return `
             <tr>
                 <td>
+                    ${item.sku ? `<span class="badge bg-dark-subtle text-dark border me-1">${escapeHtml(item.sku)}</span>` : ''}
                     <strong class="d-block">${escapeHtml(item.nombre_producto)}</strong>
                     <small class="text-secondary">${escapeHtml(item.nombre_color)} | ${escapeHtml(item.nombre_tamano)}</small>
                 </td>
@@ -358,7 +360,10 @@ function openConfirmationModal() {
         subtotalLista += itemSubtotal;
         return `
             <tr>
-                <td class="fw-semibold">${escapeHtml(item.nombre_producto)}</td>
+                <td class="fw-semibold">
+                    ${item.sku ? `<span class="badge bg-dark-subtle text-dark border me-1">${escapeHtml(item.sku)}</span>` : ''}
+                    ${escapeHtml(item.nombre_producto)}
+                </td>
                 <td>
                     <span class="badge bg-secondary-subtle text-secondary-emphasis border me-1">${escapeHtml(item.nombre_color)}</span>
                     <span class="badge bg-primary-subtle text-primary border">${escapeHtml(item.nombre_tamano)}</span>

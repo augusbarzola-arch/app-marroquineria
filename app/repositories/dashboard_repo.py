@@ -77,17 +77,32 @@ class DashboardRepository:
 
     @staticmethod
     def get_ultimas_ventas(limit: int = 5) -> List[Dict[str, Any]]:
-        """Obtiene las últimas 5 ventas registradas con su medio de pago."""
+        """Obtiene las últimas ventas registradas con su medio de pago y artículos vendidos."""
         query = """
             SELECT 
                 v.id_venta,
                 v.fecha_hora,
                 v.monto_total,
                 mp.nombre_medio,
-                COUNT(dv.renglon_venta) AS total_items
+                COUNT(dv.renglon_venta) AS total_items,
+                MAX(pw.codigo_seguimiento) AS codigo_pedido_web,
+                COALESCE(
+                    ARRAY_AGG(
+                        dv.cantidad::text || 'x ' ||
+                        CASE WHEN COALESCE(TRIM(p.sku), '') <> '' THEN '[' || TRIM(p.sku) || '] ' ELSE '' END ||
+                        p.nombre_producto || ' (' || col.nombre_color || ' - ' || tam.nombre_tamano || ')'
+                        ORDER BY dv.renglon_venta ASC
+                    ) FILTER (WHERE dv.id_variante IS NOT NULL),
+                    ARRAY[]::text[]
+                ) AS articulos_vendidos
             FROM venta v
             JOIN medio_pago mp ON v.id_medio_pago = mp.id_medio_pago
+            LEFT JOIN pedido_web pw ON pw.id_venta = v.id_venta
             LEFT JOIN detalle_venta dv ON v.id_venta = dv.id_venta
+            LEFT JOIN variante_producto vp ON dv.id_variante = vp.id_variante
+            LEFT JOIN producto p ON vp.id_producto = p.id_producto
+            LEFT JOIN color col ON vp.id_color = col.id_color
+            LEFT JOIN tamano tam ON vp.id_tamano = tam.id_tamano
             GROUP BY v.id_venta, mp.nombre_medio
             ORDER BY v.fecha_hora DESC, v.id_venta DESC
             LIMIT %s

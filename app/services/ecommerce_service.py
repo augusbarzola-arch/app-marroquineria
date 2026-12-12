@@ -551,24 +551,13 @@ class EcommerceService:
                 WHERE id_pedido = %s
             """, (str(payment_id), id_pedido))
 
-            # Asentar venta en tabla 'venta' para integrarlo al POS y reportes
-            # Buscar ID de medio de pago Mercado Pago o Tarjeta (default 1)
-            cur.execute("SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Mercado Pago%' OR nombre_medio ILIKE '%Tarjeta%' LIMIT 1")
-            mp_row = cur.fetchone()
-            id_mp = mp_row[0] if mp_row else 1
-
-            cur.execute("""
-                INSERT INTO venta (fecha_hora, monto_total, id_medio_pago)
-                VALUES (CURRENT_TIMESTAMP, %s, %s)
-                RETURNING id_venta
-            """, (total, id_mp))
-            id_venta = cur.fetchone()[0]
-
-            for idx, item in enumerate(detalles, start=1):
-                cur.execute("""
-                    INSERT INTO detalle_venta (id_venta, renglon_venta, cantidad, precio_unitario_cobrado, id_variante)
-                    VALUES (%s, %s, %s, %s, %s)
-                """, (id_venta, idx, item[1], item[2], item[0]))
+            # Asentar venta en tabla 'venta' para integrarlo al POS y reportes (idempotente vía pedido_web.id_venta)
+            id_venta = EcommerceService.asentar_venta_pos_desde_pedido(
+                cur=cur,
+                id_pedido=id_pedido,
+                metodo_pago="MERCADOPAGO",
+                total=total,
+            )
 
             logger.info("Pedido %s (#%s) confirmado y pagado vía Mercado Pago. Venta POS #%s generada.", external_reference, id_pedido, id_venta)
 
@@ -587,11 +576,65 @@ class EcommerceService:
     # =========================================================================
 
     @staticmethod
+    def asentar_venta_pos_desde_pedido(cur, id_pedido: int, metodo_pago: str, total: Decimal) -> int:
+        """
+        Registra de forma idempotente un pedido web en las tablas 'venta' y 'detalle_venta'
+        del POS y guarda su vínculo en pedido_web.id_venta.
+        """
+        cur.execute("SELECT id_venta FROM pedido_web WHERE id_pedido = %s", (id_pedido,))
+        row = cur.fetchone()
+        if row and row[0] is not None:
+            return int(row[0])
+
+        cur.execute(
+            """
+            SELECT dpw.id_variante, dpw.cantidad, dpw.precio_unitario_cobrado
+            FROM detalle_pedido_web dpw
+            JOIN variante_producto vp ON vp.id_variante = dpw.id_variante
+            WHERE dpw.id_pedido = %s
+            ORDER BY dpw.renglon ASC
+            """,
+            (id_pedido,),
+        )
+        detalles = cur.fetchall()
+
+        metodo = (metodo_pago or "").upper()
+        if metodo == "TRANSFERENCIA":
+            cur.execute("SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Transferencia%' LIMIT 1")
+        else:
+            cur.execute(
+                "SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Mercado Pago%' OR nombre_medio ILIKE '%Tarjeta%' LIMIT 1"
+            )
+        mp_row = cur.fetchone()
+        id_mp = mp_row[0] if mp_row else 1
+
+        cur.execute(
+            """
+            INSERT INTO venta (fecha_hora, monto_total, id_medio_pago)
+            VALUES (CURRENT_TIMESTAMP, %s, %s)
+            RETURNING id_venta
+            """,
+            (total, id_mp),
+        )
+        id_venta = cur.fetchone()[0]
+
+        for idx, item in enumerate(detalles, start=1):
+            cur.execute(
+                """
+                INSERT INTO detalle_venta (id_venta, renglon_venta, cantidad, precio_unitario_cobrado, id_variante)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (id_venta, idx, item[1], item[2], item[0]),
+            )
+
+        cur.execute("UPDATE pedido_web SET id_venta = %s WHERE id_pedido = %s", (id_venta, id_pedido))
+        return int(id_venta)
+
+    @staticmethod
     def aprobar_transferencia(id_pedido: int) -> Dict[str, Any]:
         """
         El administrador valida el comprobante y aprueba el pago:
-        - Bloquea stock con FOR UPDATE y descuenta.
-        - Asienta venta en 'venta' y 'detalle_venta'.
+        - Asienta venta en 'venta' y 'detalle_venta' (idempotente).
         - Cambia pedido a 'PAGADO'.
         - Dispara email de confirmación.
         """
@@ -599,7 +642,7 @@ class EcommerceService:
             cur = conn.cursor()
 
             cur.execute("""
-                SELECT id_pedido, codigo_seguimiento, estado, subtotal, total, nombre_cliente, email_cliente
+                SELECT id_pedido, codigo_seguimiento, estado, subtotal, total, nombre_cliente, email_cliente, metodo_pago
                 FROM pedido_web
                 WHERE id_pedido = %s
                 FOR UPDATE
@@ -609,46 +652,24 @@ class EcommerceService:
             if not pedido:
                 raise RecordNotFoundError(f"Pedido #{id_pedido} no encontrado.")
 
-            _, codigo, estado, subtotal, total, cliente_nom, cliente_email = pedido
+            _, codigo, estado, subtotal, total, cliente_nom, cliente_email, metodo_pago = pedido
 
             if estado == "PAGADO":
                 raise DatabaseError("El pedido ya está marcado como PAGADO.")
             if estado == "CANCELADO":
                 raise DatabaseError("No se puede aprobar un pedido que fue CANCELADO.")
 
-            # Obtener detalles
-            cur.execute("""
-                SELECT dp.id_variante, dp.cantidad, dp.precio_unitario_cobrado, p.nombre_producto, col.nombre_color, tam.nombre_tamano
-                FROM detalle_pedido_web dp
-                JOIN variante_producto v ON dp.id_variante = v.id_variante
-                JOIN producto p ON v.id_producto = p.id_producto
-                JOIN color col ON v.id_color = col.id_color
-                JOIN tamano tam ON v.id_tamano = tam.id_tamano
-                WHERE dp.id_pedido = %s
-            """, (id_pedido,))
-            detalles = cur.fetchall()
-
             # El stock ya fue descontado atómicamente al crear el pedido en checkout_transferencia.
             # Actualizar estado a PAGADO
             cur.execute("UPDATE pedido_web SET estado = 'PAGADO' WHERE id_pedido = %s", (id_pedido,))
 
-            # Registrar venta en el sistema POS
-            cur.execute("SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Transferencia%' LIMIT 1")
-            mp_row = cur.fetchone()
-            id_mp = mp_row[0] if mp_row else 1
-
-            cur.execute("""
-                INSERT INTO venta (fecha_hora, monto_total, id_medio_pago)
-                VALUES (CURRENT_TIMESTAMP, %s, %s)
-                RETURNING id_venta
-            """, (total, id_mp))
-            id_venta = cur.fetchone()[0]
-
-            for idx, item in enumerate(detalles, start=1):
-                cur.execute("""
-                    INSERT INTO detalle_venta (id_venta, renglon_venta, cantidad, precio_unitario_cobrado, id_variante)
-                    VALUES (%s, %s, %s, %s, %s)
-                """, (id_venta, idx, item[1], item[2], item[0]))
+            # Registrar venta en el sistema POS (idempotente vía pedido_web.id_venta)
+            id_venta = EcommerceService.asentar_venta_pos_desde_pedido(
+                cur=cur,
+                id_pedido=id_pedido,
+                metodo_pago=metodo_pago or "TRANSFERENCIA",
+                total=total,
+            )
 
         # Enviar notificación por email
         EcommerceService.enviar_notificacion_venta(

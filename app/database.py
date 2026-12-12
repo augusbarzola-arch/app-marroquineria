@@ -236,6 +236,115 @@ def _cleanup_missing_local_uploads(cur) -> None:
         )
 
 
+def _sync_paid_web_orders_to_pos(cur) -> None:
+    """Sincroniza de forma idempotente pedidos web PAGADO/ENVIADO que aún no tienen venta asociada en el POS."""
+    cur.execute(
+        """
+        SELECT id_pedido, codigo_seguimiento, fecha_creacion, metodo_pago, total
+        FROM pedido_web
+        WHERE estado IN ('PAGADO', 'ENVIADO')
+          AND id_venta IS NULL
+        ORDER BY id_pedido ASC
+        """
+    )
+    pendientes = cur.fetchall()
+    if not pendientes:
+        return
+
+    for ped in pendientes:
+        id_pedido = ped["id_pedido"]
+        total = ped["total"]
+        fecha_creacion = ped["fecha_creacion"]
+        metodo = (ped["metodo_pago"] or "").upper()
+
+        cur.execute(
+            """
+            SELECT dpw.id_variante, dpw.cantidad, dpw.precio_unitario_cobrado
+            FROM detalle_pedido_web dpw
+            JOIN variante_producto vp ON vp.id_variante = dpw.id_variante
+            WHERE dpw.id_pedido = %s
+            ORDER BY dpw.renglon ASC
+            """,
+            (id_pedido,),
+        )
+        detalles = cur.fetchall()
+        if not detalles:
+            continue
+
+        # Evitar duplicar si el pedido ya había generado una venta POS antes de existir pedido_web.id_venta
+        cur.execute(
+            """
+            SELECT v.id_venta
+            FROM venta v
+            LEFT JOIN pedido_web pw ON pw.id_venta = v.id_venta
+            WHERE pw.id_pedido IS NULL
+              AND v.monto_total = %s
+              AND v.fecha_hora >= %s - INTERVAL '5 minutes'
+              AND (
+                  SELECT COUNT(*) FROM detalle_venta dv WHERE dv.id_venta = v.id_venta
+              ) = %s
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM detalle_pedido_web dpw
+                  WHERE dpw.id_pedido = %s
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM detalle_venta dv2
+                        WHERE dv2.id_venta = v.id_venta
+                          AND dv2.id_variante = dpw.id_variante
+                          AND dv2.cantidad = dpw.cantidad
+                    )
+              )
+            ORDER BY v.fecha_hora ASC
+            LIMIT 1
+            """,
+            (total, fecha_creacion, len(detalles), id_pedido),
+        )
+        existing_venta = cur.fetchone()
+        if existing_venta:
+            cur.execute(
+                "UPDATE pedido_web SET id_venta = %s WHERE id_pedido = %s",
+                (existing_venta["id_venta"], id_pedido),
+            )
+            continue
+
+        if metodo == "TRANSFERENCIA":
+            cur.execute("SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Transferencia%' LIMIT 1")
+        else:
+            cur.execute(
+                "SELECT id_medio_pago FROM medio_pago WHERE nombre_medio ILIKE '%Mercado Pago%' OR nombre_medio ILIKE '%Tarjeta%' LIMIT 1"
+            )
+        mp_row = cur.fetchone()
+        id_mp = mp_row["id_medio_pago"] if mp_row else 1
+
+        cur.execute(
+            """
+            INSERT INTO venta (fecha_hora, monto_total, id_medio_pago)
+            VALUES (%s, %s, %s)
+            RETURNING id_venta
+            """,
+            (fecha_creacion, total, id_mp),
+        )
+        id_venta = cur.fetchone()["id_venta"]
+
+        for idx, item in enumerate(detalles, start=1):
+            cur.execute(
+                """
+                INSERT INTO detalle_venta (id_venta, renglon_venta, cantidad, precio_unitario_cobrado, id_variante)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (id_venta, idx, item["cantidad"], item["precio_unitario_cobrado"], item["id_variante"]),
+            )
+
+        cur.execute("UPDATE pedido_web SET id_venta = %s WHERE id_pedido = %s", (id_venta, id_pedido))
+        logger.info(
+            "Pedido web %s (#%s) sincronizado retroactivamente al POS como Venta #%s.",
+            ped["codigo_seguimiento"],
+            id_pedido,
+            id_venta,
+        )
+
+
 def ensure_schema_migrations() -> None:
     """Asegura de forma idempotente columnas e índices requeridos por la app al iniciar."""
     try:
@@ -243,6 +352,8 @@ def ensure_schema_migrations() -> None:
             cur.execute("ALTER TABLE producto ADD COLUMN IF NOT EXISTS genero VARCHAR(20)")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_producto_genero ON producto (genero)")
             cur.execute("ALTER TABLE pedido_web ADD COLUMN IF NOT EXISTS comprobante_enviado_wa BOOLEAN NOT NULL DEFAULT FALSE")
+            cur.execute("ALTER TABLE pedido_web ADD COLUMN IF NOT EXISTS id_venta INTEGER REFERENCES venta(id_venta) ON DELETE SET NULL")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_pedido_web_id_venta ON pedido_web (id_venta)")
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS media_archivo (
@@ -283,5 +394,6 @@ def ensure_schema_migrations() -> None:
             )
             _cleanup_requested_products(cur)
             _cleanup_missing_local_uploads(cur)
+            _sync_paid_web_orders_to_pos(cur)
     except Exception as e:
         logger.warning("No se pudo verificar migración automática de esquema: %s", e)

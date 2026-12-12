@@ -45,9 +45,9 @@ class Settings(BaseSettings):
     ADMIN_SESSION_SECRET: str
 
     # Datos bancarios para transferencias
-    BANK_ALIAS: str = "marroquineria.parana"
+    BANK_ALIAS: str = "cyf.barzola"
     BANK_CBU: str = "0000003100010000000000"
-    BANK_TITULAR: str = "C&F Multitienda"
+    BANK_TITULAR: str = "Augusto Barzola"
     BANK_BANCO: str = "Banco de Entre Ríos"
 
     # Redes Sociales, Contacto y Datos del Local (variables de entorno, nunca hardcodeado)

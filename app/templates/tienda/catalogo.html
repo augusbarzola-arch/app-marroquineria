@@ -22,6 +22,39 @@
             box-shadow: 0 8px 22px rgba(17, 24, 39, 0.08);
         }
     }
+    .cat-scroll-bar {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 0.65rem;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #64748b #e2e8f0;
+    }
+    .cat-scroll-bar::-webkit-scrollbar {
+        height: 8px;
+    }
+    .cat-scroll-bar::-webkit-scrollbar-track {
+        background: #e2e8f0;
+        border-radius: 999px;
+    }
+    .cat-scroll-bar::-webkit-scrollbar-thumb {
+        background: #64748b;
+        border-radius: 999px;
+    }
+    .cat-scroll-bar::-webkit-scrollbar-thumb:hover {
+        background: #111827;
+    }
+    .cat-scroll-nav-btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
 </style>
 {% endblock %}
 
@@ -91,23 +124,39 @@
             </a>
             {% endif %}
         </div>
-        <div class="d-flex gap-2 overflow-auto no-scrollbar pb-2 mb-3 mb-md-4">
-            <a href="/tienda{% if selected_genero %}?genero={{ selected_genero }}{% if search_query %}&q={{ search_query }}{% endif %}{% elif search_query %}?q={{ search_query }}{% endif %}" 
-               class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if not selected_categoria %}active{% endif %}">
-                Todas
-            </a>
-            {% for cat in categorias %}
-            <a href="/tienda?categoria={{ cat.id_categoria }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" 
-               class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if selected_categoria == cat.id_categoria %}active{% endif %}">
-                {{ cat.nombre_categoria }}
-            </a>
-            {% endfor %}
+        <div class="d-flex align-items-center gap-2 mb-3 mb-md-4">
+            <button type="button"
+                    class="btn btn-sm btn-pill-unified cat-scroll-nav-btn d-none d-md-inline-flex"
+                    data-cat-scroll="-260"
+                    aria-label="Desplazar categorías a la izquierda"
+                    title="Desplazar a la izquierda">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <div id="catalogo-categorias-scroll" class="cat-scroll-bar flex-grow-1">
+                <a href="/tienda{% if selected_genero %}?genero={{ selected_genero }}{% if search_query %}&q={{ search_query }}{% endif %}{% elif search_query %}?q={{ search_query }}{% endif %}" 
+                   class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if not selected_categoria %}active{% endif %}">
+                    Todas
+                </a>
+                {% for cat in categorias %}
+                <a href="/tienda?categoria={{ cat.id_categoria }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" 
+                   class="btn btn-sm btn-pill-unified px-3 text-nowrap catalogo-ajax-link {% if selected_categoria == cat.id_categoria %}active{% endif %}">
+                    {{ cat.nombre_categoria }}
+                </a>
+                {% endfor %}
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-pill-unified cat-scroll-nav-btn d-none d-md-inline-flex"
+                    data-cat-scroll="260"
+                    aria-label="Desplazar categorías a la derecha"
+                    title="Desplazar a la derecha">
+                <i class="bi bi-chevron-right"></i>
+            </button>
         </div>
 
         <!-- Grilla de Productos -->
         <div id="catalogo-grid-container">
             {% if productos %}
-            <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+            <div id="catalogo-products-row" class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
                 {% for prod in productos %}
                 <div class="col cf-reveal-item">
                     <div class="card h-100 border rounded-3 overflow-hidden d-flex flex-column bg-white prod-card-hover">
@@ -165,26 +214,24 @@
                 {% endfor %}
             </div>
 
-            <!-- Paginación (mismos botones píldora unificados) -->
-            {% if total_pages > 1 %}
-            <nav class="mt-5" aria-label="Paginación de catálogo">
-                <div class="d-flex justify-content-center align-items-center flex-wrap gap-2">
-                    {% if current_page > 1 %}
-                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link" href="/tienda?page={{ current_page - 1 }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Anterior</a>
-                    {% endif %}
-
-                    {% for p in range(1, total_pages + 1) %}
-                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link {% if p == current_page %}active{% endif %}"
-                       {% if p == current_page %}aria-current="page"{% endif %}
-                       href="/tienda?page={{ p }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">{{ p }}</a>
-                    {% endfor %}
-
-                    {% if current_page < total_pages %}
-                    <a class="btn btn-sm btn-pill-unified px-3 catalogo-ajax-link" href="/tienda?page={{ current_page + 1 }}{% if selected_genero %}&genero={{ selected_genero }}{% endif %}{% if selected_categoria %}&categoria={{ selected_categoria }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}">Siguiente</a>
-                    {% endif %}
-                </div>
-            </nav>
-            {% endif %}
+            <!-- Botón "Ver más" para cargar productos sin cambiar de página -->
+            <div id="catalogo-load-more-wrap" class="mt-4 pt-2 text-center">
+                <p class="small text-muted mb-3">
+                    Mostrando <strong id="catalogo-shown-count">{{ productos|length }}</strong> de <strong>{{ total_productos }}</strong> producto{{ '' if total_productos == 1 else 's' }}
+                </p>
+                {% if current_page < total_pages %}
+                <button type="button"
+                        id="btn-catalogo-ver-mas"
+                        class="btn btn-pill-unified px-5 py-2 fw-semibold"
+                        data-next-page="{{ current_page + 1 }}"
+                        data-total-pages="{{ total_pages }}"
+                        data-genero="{{ selected_genero or '' }}"
+                        data-categoria="{{ selected_categoria or '' }}"
+                        data-q="{{ search_query or '' }}">
+                    <i class="bi bi-plus-circle me-1"></i> Ver más
+                </button>
+                {% endif %}
+            </div>
 
             {% else %}
             <div class="text-center py-5 bg-white border rounded-3 my-4">
@@ -261,7 +308,73 @@
             }
         }
 
+        async function loadMoreProducts(btn) {
+            const nextPage = parseInt(btn.dataset.nextPage || '0', 10);
+            const totalPages = parseInt(btn.dataset.totalPages || '0', 10);
+            const productsRow = document.getElementById('catalogo-products-row');
+            if (!nextPage || !productsRow || btn.disabled) return;
+
+            const params = new URLSearchParams();
+            params.set('page', String(nextPage));
+            if (btn.dataset.genero) params.set('genero', btn.dataset.genero);
+            if (btn.dataset.categoria) params.set('categoria', btn.dataset.categoria);
+            if (btn.dataset.q) params.set('q', btn.dataset.q);
+
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Cargando más...';
+
+            try {
+                const resp = await fetch(`/tienda?${params.toString()}`, { headers: { 'X-Requested-With': 'fetch' } });
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const html = await resp.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const nextRow = doc.getElementById('catalogo-products-row');
+                if (!nextRow) throw new Error('Missing products row');
+
+                const newCards = Array.from(nextRow.children);
+                newCards.forEach((card) => productsRow.appendChild(card));
+
+                if (typeof window.initProgressiveImages === 'function') {
+                    window.initProgressiveImages(productsRow);
+                }
+
+                const shownEl = document.getElementById('catalogo-shown-count');
+                if (shownEl) {
+                    shownEl.textContent = String(productsRow.children.length);
+                }
+
+                if (nextPage >= totalPages || newCards.length === 0) {
+                    btn.remove();
+                } else {
+                    btn.dataset.nextPage = String(nextPage + 1);
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            } catch (_) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
         document.addEventListener('click', (e) => {
+            const scrollBtn = e.target.closest('[data-cat-scroll]');
+            if (scrollBtn) {
+                const bar = document.getElementById('catalogo-categorias-scroll');
+                if (bar) {
+                    const delta = parseInt(scrollBtn.dataset.catScroll || '260', 10);
+                    bar.scrollBy({ left: delta, behavior: 'smooth' });
+                }
+                return;
+            }
+
+            const verMasBtn = e.target.closest('#btn-catalogo-ver-mas');
+            if (verMasBtn) {
+                e.preventDefault();
+                loadMoreProducts(verMasBtn);
+                return;
+            }
+
             const link = e.target.closest('a.catalogo-ajax-link');
             if (!link) return;
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;

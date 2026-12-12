@@ -64,22 +64,42 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th style="width: 80px;">Nº Venta</th>
+                        <th style="width: 90px;">Nº Venta</th>
                         <th>Fecha y Hora</th>
+                        <th>Artículos Vendidos</th>
                         <th>Medio de Pago</th>
-                        <th class="text-center">Ítems</th>
-                        <th class="text-center">Unidades</th>
+                        <th class="text-center">Unid.</th>
                         <th class="text-end">Monto Total</th>
-                        <th class="text-end" style="width: 140px;">Acciones</th>
+                        <th class="text-end" style="width: 120px;">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for v in ventas %}
                     <tr>
-                        <td class="text-muted fw-bold">#{{ "%05d"|format(v.id_venta) }}</td>
-                        <td>
+                        <td class="text-muted fw-bold">
+                            #{{ "%05d"|format(v.id_venta) }}
+                            {% if v.codigo_pedido_web %}
+                            <div>
+                                <span class="badge bg-info-subtle text-info-emphasis border" title="Pedido Web {{ v.codigo_pedido_web }}">
+                                    <i class="bi bi-globe me-1"></i>Web
+                                </span>
+                            </div>
+                            {% endif %}
+                        </td>
+                        <td class="text-nowrap small">
                             <i class="bi bi-calendar-event me-1 text-muted"></i>
                             {{ v.fecha_hora.strftime('%d/%m/%Y %H:%M') }}
+                        </td>
+                        <td>
+                            {% if v.articulos_vendidos %}
+                            <div class="d-flex flex-column gap-1">
+                                {% for art in v.articulos_vendidos %}
+                                <span class="small fw-medium text-dark">{{ art }}</span>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">-</span>
+                            {% endif %}
                         </td>
                         <td>
                             <span class="badge bg-secondary-subtle text-secondary-emphasis border">
@@ -88,11 +108,6 @@
                             {% if v.porcentaje_descuento_recargo != 0 %}
                             <small class="text-muted ms-1">({{ v.porcentaje_descuento_recargo }}%)</small>
                             {% endif %}
-                        </td>
-                        <td class="text-center">
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis border px-2">
-                                {{ v.cantidad_items }}
-                            </span>
                         </td>
                         <td class="text-center fw-semibold">
                             {{ v.unidades_totales }}

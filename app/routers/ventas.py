@@ -24,12 +24,14 @@ def pos_interface(request: Request):
     """Interfaz del Punto de Venta (POS) en 3 paneles."""
     categorias = CategoriaRepository.get_all()
     medios_pago = MedioPagoRepository.get_all()
+    ultimas_ventas = VentaRepository.get_all(limit=5)
     return templates.TemplateResponse(
         "ventas/pos.html",
         {
             "request": request,
             "categorias": categorias,
             "medios_pago": medios_pago,
+            "ultimas_ventas": ultimas_ventas,
             "active_menu": "ventas",
         }
     )

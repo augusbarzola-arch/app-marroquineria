@@ -340,8 +340,7 @@
                         <thead class="small">
                             <tr>
                                 <th>Nº</th>
-                                <th>Fecha</th>
-                                <th>Medio</th>
+                                <th>Qué se vendió</th>
                                 <th class="text-end">Total</th>
                                 <th class="text-end">Ticket</th>
                             </tr>
@@ -349,14 +348,33 @@
                         <tbody>
                             {% for uv in ultimas_ventas %}
                             <tr>
-                                <td class="text-muted fw-bold">#{{ "%04d"|format(uv.id_venta) }}</td>
-                                <td class="small text-muted">{{ uv.fecha_hora.strftime('%d/%m %H:%M') }}</td>
-                                <td>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis border small">
-                                        {{ uv.nombre_medio }}
-                                    </span>
+                                <td class="text-muted fw-bold text-nowrap">
+                                    #{{ "%04d"|format(uv.id_venta) }}
+                                    <div class="small fw-normal text-muted">{{ uv.fecha_hora.strftime('%d/%m %H:%M') }}</div>
                                 </td>
-                                <td class="text-end fw-bold text-success">
+                                <td>
+                                    {% if uv.articulos_vendidos %}
+                                    <div class="small fw-semibold text-dark" style="line-height: 1.3;">
+                                        {% for art in uv.articulos_vendidos[:2] %}
+                                        <div>{{ art }}</div>
+                                        {% endfor %}
+                                        {% if uv.articulos_vendidos|length > 2 %}
+                                        <span class="text-muted">+{{ uv.articulos_vendidos|length - 2 }} más</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    <div class="mt-1 d-flex flex-wrap gap-1">
+                                        <span class="badge bg-secondary-subtle text-secondary-emphasis border small">
+                                            {{ uv.nombre_medio }}
+                                        </span>
+                                        {% if uv.codigo_pedido_web %}
+                                        <span class="badge bg-info-subtle text-info-emphasis border small">
+                                            <i class="bi bi-globe me-1"></i>Web
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="text-end fw-bold text-success text-nowrap">
                                     ${{ "%.2f"|format(uv.monto_total) }}
                                 </td>
                                 <td class="text-end">
@@ -367,7 +385,7 @@
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="5" class="text-center py-4 text-muted">
+                                <td colspan="4" class="text-center py-4 text-muted">
                                     No hay ventas registradas todavía.
                                 </td>
                             </tr>

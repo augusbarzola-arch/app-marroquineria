@@ -633,19 +633,22 @@ def admin_aprobar_transferencia(id_pedido: int):
 
 @router.post("/admin/ecommerce/pedidos/{id_pedido}/estado")
 def admin_cambiar_estado_pedido(id_pedido: int, nuevo_estado: str = Form(...)):
-    """Permite cambiar el estado de un pedido y restituye stock si se cancela desde PENDIENTE_PAGO."""
+    """Permite cambiar el estado de un pedido, asienta la venta en POS al pasar a PAGADO/ENVIADO y restituye stock si se cancela."""
     if nuevo_estado not in ["PENDIENTE_PAGO", "PAGADO", "ENVIADO", "CANCELADO"]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Estado inválido")
 
     from app.database import get_db_transaction
     with get_db_transaction() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT estado FROM pedido_web WHERE id_pedido = %s FOR UPDATE", (id_pedido,))
+        cur.execute(
+            "SELECT estado, metodo_pago, total, id_venta FROM pedido_web WHERE id_pedido = %s FOR UPDATE",
+            (id_pedido,),
+        )
         row = cur.fetchone()
         if not row:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pedido no encontrado")
 
-        estado_actual = row[0]
+        estado_actual, metodo_pago, total, id_venta_actual = row
         if estado_actual == "CANCELADO" and nuevo_estado != "CANCELADO":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -653,6 +656,14 @@ def admin_cambiar_estado_pedido(id_pedido: int, nuevo_estado: str = Form(...)):
             )
 
         cur.execute("UPDATE pedido_web SET estado = %s WHERE id_pedido = %s", (nuevo_estado, id_pedido))
+
+        if nuevo_estado in ("PAGADO", "ENVIADO") and id_venta_actual is None:
+            EcommerceService.asentar_venta_pos_desde_pedido(
+                cur=cur,
+                id_pedido=id_pedido,
+                metodo_pago=metodo_pago or "TRANSFERENCIA",
+                total=total,
+            )
 
         if estado_actual == "PENDIENTE_PAGO" and nuevo_estado == "CANCELADO":
             cur.execute(
