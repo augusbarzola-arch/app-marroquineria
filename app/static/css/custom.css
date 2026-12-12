@@ -373,7 +373,60 @@ body.sidebar-open {
    ========================================================================== */
 .table-responsive {
     border-radius: 10px;
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(34, 211, 238, 0.55) rgba(255, 255, 255, 0.08);
+}
+
+.table-responsive::-webkit-scrollbar,
+.pos-panel-scroll::-webkit-scrollbar,
+.overflow-auto::-webkit-scrollbar {
+    height: 9px;
+    width: 8px;
+}
+
+.table-responsive::-webkit-scrollbar-track,
+.pos-panel-scroll::-webkit-scrollbar-track,
+.overflow-auto::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb,
+.pos-panel-scroll::-webkit-scrollbar-thumb,
+.overflow-auto::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.55);
+    border-radius: 999px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover,
+.pos-panel-scroll::-webkit-scrollbar-thumb:hover,
+.overflow-auto::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-cyan);
+}
+
+[data-bs-theme="light"] .table-responsive {
+    scrollbar-color: #64748b #e2e8f0;
+}
+
+[data-bs-theme="light"] .table-responsive::-webkit-scrollbar-track,
+[data-bs-theme="light"] .pos-panel-scroll::-webkit-scrollbar-track,
+[data-bs-theme="light"] .overflow-auto::-webkit-scrollbar-track {
+    background: #e2e8f0;
+}
+
+[data-bs-theme="light"] .table-responsive::-webkit-scrollbar-thumb,
+[data-bs-theme="light"] .pos-panel-scroll::-webkit-scrollbar-thumb,
+[data-bs-theme="light"] .overflow-auto::-webkit-scrollbar-thumb {
+    background: #64748b;
+}
+
+[data-bs-theme="light"] .table-responsive::-webkit-scrollbar-thumb:hover,
+[data-bs-theme="light"] .pos-panel-scroll::-webkit-scrollbar-thumb:hover,
+[data-bs-theme="light"] .overflow-auto::-webkit-scrollbar-thumb:hover {
+    background: #0f172a;
 }
 
 [data-bs-theme="dark"] .table {
