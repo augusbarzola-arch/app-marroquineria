@@ -4,7 +4,7 @@ from typing import Generator, Optional
 import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
-from app.config import settings, BASE_DIR
+from app.config import settings, BASE_DIR, APP_TIMEZONE_NAME
 
 logger = logging.getLogger("app.database")
 
@@ -101,12 +101,14 @@ def get_db_connection() -> Generator[psycopg2.extensions.connection, None, None]
 @contextmanager
 def get_db_cursor(commit: bool = False) -> Generator[RealDictCursor, None, None]:
     """Context manager que proporciona un cursor tipo diccionario (RealDictCursor).
+    Fija la zona horaria de la sesión a Argentina (UTC-3).
     Si commit=True, confirma automáticamente al terminar sin excepciones.
     Si ocurre una excepción, ejecuta rollback.
     """
     with get_db_connection() as conn:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         try:
+            cursor.execute(f"SET TIME ZONE '{APP_TIMEZONE_NAME}'")
             yield cursor
             if commit:
                 conn.commit()
@@ -120,11 +122,14 @@ def get_db_cursor(commit: bool = False) -> Generator[RealDictCursor, None, None]
 @contextmanager
 def get_db_transaction() -> Generator[psycopg2.extensions.connection, None, None]:
     """Context manager explícito para transacciones multi-tabla.
+    Fija la zona horaria de la transacción a Argentina (UTC-3).
     Garantiza COMMIT al finalizar con éxito o ROLLBACK ante cualquier excepción.
     """
     with get_db_connection() as conn:
         try:
             conn.autocommit = False
+            with conn.cursor() as tz_cur:
+                tz_cur.execute(f"SET TIME ZONE '{APP_TIMEZONE_NAME}'")
             yield conn
             conn.commit()
         except Exception:
@@ -345,6 +350,68 @@ def _sync_paid_web_orders_to_pos(cur) -> None:
         )
 
 
+def _apply_ar_timezone_migration(cur) -> None:
+    """Desplaza una única vez (-3h) los timestamps históricos si la BD nativa estaba en UTC."""
+    cur.execute(
+        "SELECT 1 FROM app_migracion_aplicada WHERE clave = 'fix_utc_to_ar_timestamps_v1'"
+    )
+    if cur.fetchone():
+        return
+
+    cur.execute("SELECT reset_val FROM pg_settings WHERE name = 'TimeZone'")
+    tz_row = cur.fetchone()
+    native_tz = (tz_row["reset_val"] if tz_row and tz_row.get("reset_val") else "").strip()
+    native_upper = native_tz.upper()
+    is_utc = native_upper in {
+        "UTC",
+        "ETC/UTC",
+        "GMT",
+        "UCT",
+        "GREENWICH",
+        "UNIVERSAL",
+        "ZULU",
+    } or native_upper.startswith("UTC")
+
+    if is_utc:
+        cur.execute(
+            """
+            UPDATE pedido_web
+            SET fecha_creacion = fecha_creacion - INTERVAL '3 hours',
+                fecha_expiracion = CASE
+                    WHEN fecha_expiracion IS NOT NULL THEN fecha_expiracion - INTERVAL '3 hours'
+                    ELSE NULL
+                END
+            """
+        )
+        pedidos_upd = cur.rowcount
+
+        cur.execute("UPDATE venta SET fecha_hora = fecha_hora - INTERVAL '3 hours'")
+        ventas_upd = cur.rowcount
+
+        cur.execute("UPDATE compra SET fecha_compra = fecha_compra - INTERVAL '3 hours'")
+        compras_upd = cur.rowcount
+
+        cur.execute("UPDATE devolucion SET fecha = fecha - INTERVAL '3 hours'")
+        devoluciones_upd = cur.rowcount
+
+        detalle = (
+            f"Desplazamiento -3h desde {native_tz} "
+            f"(pedido_web={pedidos_upd}, venta={ventas_upd}, compra={compras_upd}, devolucion={devoluciones_upd})"
+        )
+        logger.info("Migración horaria UTC->AR aplicada: %s", detalle)
+    else:
+        detalle = f"Sin desplazamiento: TimeZone nativa = {native_tz or 'desconocida'}"
+
+    cur.execute(
+        """
+        INSERT INTO app_migracion_aplicada (clave, detalle)
+        VALUES ('fix_utc_to_ar_timestamps_v1', %s)
+        ON CONFLICT (clave) DO NOTHING
+        """,
+        (detalle,),
+    )
+
+
 def ensure_schema_migrations() -> None:
     """Asegura de forma idempotente columnas e índices requeridos por la app al iniciar."""
     try:
@@ -370,6 +437,15 @@ def ensure_schema_migrations() -> None:
             cur.execute("CREATE INDEX IF NOT EXISTS idx_media_archivo_tipo ON media_archivo (tipo)")
             cur.execute(
                 """
+                CREATE TABLE IF NOT EXISTS app_migracion_aplicada (
+                    clave VARCHAR(100) PRIMARY KEY,
+                    aplicada_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    detalle TEXT
+                )
+                """
+            )
+            cur.execute(
+                """
                 DO $$
                 BEGIN
                     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_producto_genero') THEN
@@ -388,10 +464,18 @@ def ensure_schema_migrations() -> None:
                         DROP POLICY IF EXISTS rls_authenticated_all ON public.media_archivo;
                         CREATE POLICY rls_authenticated_all ON public.media_archivo
                             FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+                        ALTER TABLE public.app_migracion_aplicada ENABLE ROW LEVEL SECURITY;
+                        REVOKE ALL ON public.app_migracion_aplicada FROM anon;
+                        GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_migracion_aplicada TO authenticated;
+                        DROP POLICY IF EXISTS rls_authenticated_all ON public.app_migracion_aplicada;
+                        CREATE POLICY rls_authenticated_all ON public.app_migracion_aplicada
+                            FOR ALL TO authenticated USING (true) WITH CHECK (true);
                     END IF;
                 END $$;
                 """
             )
+            _apply_ar_timezone_migration(cur)
             _cleanup_requested_products(cur)
             _cleanup_missing_local_uploads(cur)
             _sync_paid_web_orders_to_pos(cur)

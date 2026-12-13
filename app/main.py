@@ -1,6 +1,14 @@
+import os
+import time
 import html
 import logging
 from logging.handlers import RotatingFileHandler
+
+# Fijar zona horaria del proceso a Argentina antes de inicializar logs/timers
+os.environ.setdefault("TZ", "America/Argentina/Buenos_Aires")
+if hasattr(time, "tzset"):
+    time.tzset()
+
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 from fastapi import FastAPI, Request, Form, HTTPException

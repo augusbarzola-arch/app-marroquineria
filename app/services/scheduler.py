@@ -3,6 +3,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
+from app.config import ARGENTINA_TZ
 from app.services.backup_service import BackupService
 from app.services.ecommerce_service import EcommerceService
 
@@ -17,13 +18,13 @@ def iniciar_scheduler():
     if _scheduler is not None and _scheduler.running:
         return _scheduler
 
-    logger.info("Iniciando APScheduler para tareas en segundo plano...")
-    _scheduler = BackgroundScheduler(daemon=True)
+    logger.info("Iniciando APScheduler para tareas en segundo plano (zona horaria AR)...")
+    _scheduler = BackgroundScheduler(daemon=True, timezone=ARGENTINA_TZ)
 
-    # 1. Backup diario a las 02:00 AM
+    # 1. Backup diario a las 02:00 AM (hora Argentina)
     _scheduler.add_job(
         func=BackupService.ejecutar_backup_db,
-        trigger=CronTrigger(hour=2, minute=0),
+        trigger=CronTrigger(hour=2, minute=0, timezone=ARGENTINA_TZ),
         id="backup_diario_postgres",
         name="Backup diario de PostgreSQL a las 2 AM",
         replace_existing=True

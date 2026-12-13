@@ -11,7 +11,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, List, Optional
 import mercadopago
 
-from app.config import settings
+from app.config import settings, now_ar
 from app.database import get_db_transaction, get_db_cursor, DatabaseError, RecordNotFoundError
 from app.models.ecommerce import (
     CheckoutTransferenciaCreate,
@@ -173,7 +173,7 @@ class EcommerceService:
             total_final = subtotal_acumulado + costo_envio
 
             # 3. Código único de seguimiento de alta entropía y expiración en 10 minutos
-            ahora = datetime.now()
+            ahora = now_ar()
             fecha_str = ahora.strftime("%y%m%d")
             random_suf = secrets.token_hex(6).upper()
             codigo_seguimiento = f"WEB-{fecha_str}-{random_suf}"
@@ -330,7 +330,7 @@ class EcommerceService:
             total_final = subtotal_acumulado + costo_envio
 
             # Código de seguimiento de alta entropía
-            ahora = datetime.now()
+            ahora = now_ar()
             fecha_str = ahora.strftime("%y%m%d")
             codigo_seguimiento = f"WEB-{fecha_str}-{secrets.token_hex(6).upper()}"
             tracking_token = EcommerceService.generar_token_pedido(codigo_seguimiento)

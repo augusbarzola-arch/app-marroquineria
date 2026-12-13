@@ -1,7 +1,6 @@
 import csv
 import io
 import re
-from datetime import datetime
 from decimal import Decimal
 from typing import List, Dict, Any, Tuple, Optional
 
@@ -17,6 +16,7 @@ from reportlab.platypus import (
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 
+from app.config import now_ar
 from app.repositories.reporte_repo import ReporteRepository
 
 
@@ -117,7 +117,7 @@ class ReporteService:
         # Encabezado
         elements.append(Paragraph("SISTEMA DE GESTIÓN - MARROQUINERÍA ARTESANAL", subtitle_style))
         elements.append(Paragraph(titulo, title_style))
-        fecha_gen = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        fecha_gen = now_ar().strftime("%d/%m/%Y %H:%M:%S")
         elements.append(Paragraph(f"Generado el: {fecha_gen}", subtitle_style))
 
         if info_adicional:

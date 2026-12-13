@@ -1,8 +1,8 @@
 from typing import Optional
-from datetime import datetime
 from fastapi import APIRouter, Request, Query, Response, HTTPException, status
 from fastapi.responses import HTMLResponse
 
+from app.config import now_ar
 from app.templating import templates
 from app.services.reporte_service import ReporteService
 
@@ -71,7 +71,7 @@ def exportar_reporte_csv(
             fecha_hasta=fecha_hasta
         )
         csv_bytes = ReporteService.exportar_a_csv(columnas, filas)
-        nombre_archivo = f"reporte_{tipo}_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+        nombre_archivo = f"reporte_{tipo}_{now_ar().strftime('%Y%m%d_%H%M')}.csv"
 
         return Response(
             content=csv_bytes,
@@ -112,7 +112,7 @@ def exportar_reporte_pdf(
             info_adicional=info,
             horizontal=orientacion_horizontal
         )
-        nombre_archivo = f"reporte_{tipo}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf"
+        nombre_archivo = f"reporte_{tipo}_{now_ar().strftime('%Y%m%d_%H%M')}.pdf"
 
         return Response(
             content=pdf_bytes,

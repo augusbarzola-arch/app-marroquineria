@@ -7,7 +7,7 @@ from typing import Optional
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from app.config import settings, BASE_DIR
+from app.config import settings, BASE_DIR, ARGENTINA_TZ, now_ar
 
 logger = logging.getLogger("app.services.backup")
 
@@ -29,7 +29,7 @@ class BackupService:
         lo comprime con gzip y lo almacena con marca temporal.
         """
         backup_folder = BackupService.get_backup_dir()
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_ar().strftime("%Y%m%d_%H%M%S")
         archivo_sql = backup_folder / f"backup_marroquineria_{timestamp}.sql"
         archivo_gz = backup_folder / f"backup_marroquineria_{timestamp}.sql.gz"
 
@@ -96,7 +96,7 @@ class BackupService:
                     tablas = [r[0] for r in cur.fetchall()]
 
                     with gzip.open(archivo_gz, "wt", encoding="utf-8") as gz:
-                        gz.write(f"-- RESPALDO LÓGICO DE MARROQUINERÍA - {datetime.now().isoformat()}\n\n")
+                        gz.write(f"-- RESPALDO LÓGICO DE MARROQUINERÍA - {now_ar().isoformat()}\n\n")
                         for t in tablas:
                             cur.execute(f"SELECT * FROM {t}")
                             filas = cur.fetchall()
@@ -113,12 +113,12 @@ class BackupService:
     def purgar_backups_antiguos(dias_retencion: int = 30) -> int:
         """Elimina archivos de backup que tengan más de X días de antigüedad."""
         backup_folder = BackupService.get_backup_dir()
-        limite = datetime.now() - timedelta(days=dias_retencion)
+        limite = now_ar() - timedelta(days=dias_retencion)
         eliminados = 0
 
         for arch in backup_folder.glob("backup_marroquineria_*.gz"):
             try:
-                mtime = datetime.fromtimestamp(arch.stat().st_mtime)
+                mtime = datetime.fromtimestamp(arch.stat().st_mtime, tz=ARGENTINA_TZ)
                 if mtime < limite:
                     arch.unlink()
                     eliminados += 1

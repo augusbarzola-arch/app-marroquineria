@@ -1,9 +1,19 @@
 import os
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 from pathlib import Path
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+APP_TIMEZONE_NAME = "America/Argentina/Buenos_Aires"
+ARGENTINA_TZ = timezone(timedelta(hours=-3), name=APP_TIMEZONE_NAME)
+
+
+def now_ar() -> datetime:
+    """Devuelve la fecha y hora actual en horario de Argentina (UTC-3)."""
+    return datetime.now(ARGENTINA_TZ)
 
 
 # Directorio raíz del proyecto
