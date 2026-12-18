@@ -257,15 +257,50 @@ def _map_google_product_category(nombre_categoria: str) -> str:
     return "Luggage & Bags"
 
 
+def _map_meta_gender(genero: Optional[str]) -> tuple[str, str]:
+    """Devuelve (gender_meta, etiqueta_visible) para el feed de Meta/WhatsApp."""
+    clean = (genero or "").strip().lower()
+    if clean == "mujer":
+        return ("female", "Mujer")
+    if clean == "hombre":
+        return ("male", "Hombre")
+    if clean == "unisex":
+        return ("unisex", "Unisex")
+    return ("", "")
+
+
 @router.get("/api/tienda/catalogo.csv", include_in_schema=True)
 @router.get("/tienda/catalogo.csv", include_in_schema=False)
-def api_catalogo_meta_csv(request: Request):
+def api_catalogo_meta_csv(
+    request: Request,
+    genero: Optional[str] = Query(default=None),
+    categoria: Optional[str] = Query(default=None),
+):
     """
-    Feed dinámico en formato CSV compatible con Meta Commerce Manager (Facebook / Instagram Shopping).
-    Refleja automáticamente cualquier alta, edición o cambio de stock en Supabase.
+    Feed dinámico en formato CSV compatible con Meta Commerce Manager (Facebook / Instagram / WhatsApp).
+    Incluye categoría, género, tipo de producto y etiquetas personalizadas para armar Conjuntos/Colecciones.
     """
     base_url = _resolve_public_base_url(request)
-    productos = EcommerceRepository.get_productos_tienda(limit=5000, offset=0)
+    clean_genero = (genero or "").strip().lower()
+    genero_filter = clean_genero if clean_genero in ("hombre", "mujer") else None
+
+    productos = EcommerceRepository.get_productos_tienda(
+        genero=genero_filter,
+        limit=5000,
+        offset=0,
+    )
+
+    clean_cat = (categoria or "").strip()
+    if clean_cat:
+        if clean_cat.isdigit():
+            productos = [p for p in productos if str(p.get("id_categoria") or "") == clean_cat]
+        else:
+            cat_lower = clean_cat.lower()
+            productos = [
+                p
+                for p in productos
+                if (p.get("nombre_categoria") or "").strip().lower() == cat_lower
+            ]
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -280,15 +315,25 @@ def api_catalogo_meta_csv(request: Request):
         "image_link",
         "brand",
         "google_product_category",
+        "product_type",
+        "gender",
+        "custom_label_0",
+        "custom_label_1",
+        "custom_label_2",
     ])
 
     for p in productos:
         precios = EcommerceService.calcular_precios(p["precio_base"])
         prod_id = (p.get("sku") or f"PROD-{p['id_producto']}").strip()
         title = (p.get("nombre_producto") or "").strip()
+        cat_name = (p.get("nombre_categoria") or "").strip()
+        mat_name = (p.get("nombre_material") or "").strip()
+        meta_gender, genero_label = _map_meta_gender(p.get("genero"))
+        product_type = f"{genero_label} > {cat_name}" if (genero_label and cat_name) else cat_name
+
         desc = (p.get("descripcion") or "").strip()
         if not desc:
-            desc = f"{title} - {p['nombre_categoria']} ({p['nombre_material']}) disponible en C&F Multitienda, Paraná."
+            desc = f"{title} - {cat_name} ({mat_name}) disponible en C&F Multitienda, Paraná."
 
         availability = "in stock" if (p.get("stock_total") or 0) > 0 else "out of stock"
         price_str = f"{precios['precio_lista_web']:.2f} ARS"
@@ -312,7 +357,12 @@ def api_catalogo_meta_csv(request: Request):
             link,
             img,
             "C&F Multitienda",
-            _map_google_product_category(p.get("nombre_categoria", "")),
+            _map_google_product_category(cat_name),
+            product_type,
+            meta_gender,
+            cat_name,
+            genero_label,
+            mat_name,
         ])
 
     return Response(
